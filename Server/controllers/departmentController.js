@@ -1,0 +1,206 @@
+import Department from "../models/Department.js"
+import mongoose from "mongoose";
+
+
+export const addDepartment = async (req, res) => {
+    try {
+
+        const { dep_name, dep_description } = req.body;
+
+        if (!dep_name || !dep_name.trim()) {
+            return res.status(400).json({
+                success: false,
+                message: "Department name is required"
+            });
+        }
+
+        const existingDepartment = await Department.findOne({
+            dep_name: dep_name.trim()
+        });
+
+        if (existingDepartment) {
+            return res.status(400).json({
+                success: false,
+                message: "Department already exists"
+            });
+        }
+
+        const department = await Department.create({
+            dep_name: dep_name.trim(),
+            dep_description
+        });
+
+        return res.status(201).json({
+            success: true,
+            department
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+export const getDepartment = async (req, res) => {
+    try {
+
+        const department = await Department.find()
+            .sort({ createdAt: -1 })
+            .lean();
+
+        if (!department.length) {
+            return res.status(200).json({
+                success: true,
+                message: "No departments found",
+                department: []
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            department
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+export const getDepartmentById = async (req, res) => {
+    try {
+
+        const { id } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid department ID"
+            });
+        }
+
+        const department = await Department.findById(id).lean();
+
+        if (!department) {
+            return res.status(404).json({
+                success: false,
+                message: "Department not found"
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            department
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+export const updateDepartment = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { dep_name, dep_description } = req.body;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid department ID"
+            });
+        }
+
+        const existingDepartment = await Department.findOne({
+            dep_name: dep_name.trim(),
+            _id: { $ne: id }
+        });
+
+        if (existingDepartment) {
+            return res.status(400).json({
+                success: false,
+                message: "Department already exists"
+            });
+        }
+
+        const department = await Department.findByIdAndUpdate(
+            id,
+            {
+                dep_name: dep_name.trim(),
+                dep_description
+            },
+            {
+                new: true,
+                runValidators: true
+            }
+        );
+
+        if (!department) {
+            return res.status(404).json({
+                success: false,
+                message: "Department not found"
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            department
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+export const deleteDepartment = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid department ID"
+            });
+        }
+
+        const employeeExists = await Employee.findOne({
+            department: id
+        });
+
+        if (employeeExists) {
+            return res.status(400).json({
+                success: false,
+                message: "Department is assigned to employees"
+            });
+        }
+
+        const department = await Department.findByIdAndDelete(id);
+
+        if (!department) {
+            return res.status(404).json({
+                success: false,
+                message: "Department not found"
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Department deleted successfully"
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
