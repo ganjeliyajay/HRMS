@@ -14,15 +14,31 @@ import {
 import { deleteDepartment, getDepartment } from '../../../store/department/DepartmentThunk';
 import { useEffect } from 'react';
 import DeleteModal from '../../../components/common/DeleteModal'
+import { getEmployees } from '../../../store/employees/EmployeesThunk';
 
 const DepartmentList = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch()
 
   const { department, dep_loading } = useSelector(state => state.department)
+  const { employees } = useSelector(state => state.employee)
+  const totalEmployees = employees?.length || 0;
+  const avgEmployees = Math.ceil(totalEmployees / department?.length) || 0;
+
+  const departmentsWithEmployees = department?.filter((dept) =>
+    employees?.some(
+      (employee) => employee.department?._id === dept._id
+    )
+  ).length || 0;
+
+  const departmentCoverage =
+    department?.length > 0
+      ? Math.round((departmentsWithEmployees / department?.length) * 100)
+      : 0;
 
   useEffect(() => {
     dispatch(getDepartment()).unwrap()
+    dispatch(getEmployees()).unwrap()
   }, [dispatch])
 
 
@@ -94,8 +110,8 @@ const DepartmentList = () => {
         {/* Stat 2 */}
         <div className="bg-white border border-gray-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between cursor-default">
           <div className="space-y-1">
-            <span className="text-xs font-semibold text-gray-500 block">Dept. Employees</span>
-            <span className="text-2xl font-bold text-gray-900 block">total employee count</span>
+            <span className="text-xs font-semibold text-gray-500 block">Total Employees</span>
+            <span className="text-2xl font-bold text-gray-900 block">{totalEmployees}</span>
           </div>
           <div className="bg-emerald-50 text-emerald-600 p-3 rounded-xl border border-emerald-100/50">
             <Users size={20} />
@@ -105,8 +121,13 @@ const DepartmentList = () => {
         {/* Stat 3 */}
         <div className="bg-white border border-gray-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between cursor-default">
           <div className="space-y-1">
-            <span className="text-xs font-semibold text-gray-500 block">Total Budget Allocation</span>
-            <span className="text-2xl font-bold text-gray-900 block">₹totalBudgetRaw.toLocaleString()</span>
+            <span className="text-2xl font-bold text-gray-900 block">
+              {departmentCoverage}%
+            </span>
+
+            <span className="text-xs text-gray-400">
+              {departmentsWithEmployees} of {department?.length} departments
+            </span>
           </div>
           <div className="bg-purple-50 text-purple-600 p-3 rounded-xl border border-purple-100/50">
             <Coins size={20} />
@@ -118,7 +139,7 @@ const DepartmentList = () => {
           <div className="space-y-1">
             <span className="text-xs font-semibold text-gray-500 block">Avg. Employees / Dept.</span>
             <span className="text-2xl font-bold text-gray-900 block">
-              `department?.length ? Math.round(totalEmployeesCount / department.length) : 0`
+              {avgEmployees}
             </span>
           </div>
           <div className="bg-orange-50 text-orange-600 p-3 rounded-xl border border-orange-100/50">
@@ -249,7 +270,7 @@ const DepartmentList = () => {
       <DeleteModal isOpen={isDeleteModalOpen}
         title={'Delete Department'}
         message={"Are you sure you want to delete this department?"}
-        onCancel={()=>{
+        onCancel={() => {
           setIsDeleteModalOpen(false)
           setSelectedDeptId(null)
         }}
