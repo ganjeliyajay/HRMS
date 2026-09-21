@@ -75,11 +75,17 @@ const EditEmployees = () => {
                 dob: activeEmployee.dob ? activeEmployee.dob.split('T')[0] : '',
                 gender: activeEmployee.gender || 'Male',
                 maritalStatus: activeEmployee.maritalStatus || 'Single',
-                designation: activeEmployee.userId?.role || activeEmployee.designation || '',
+                designation: activeEmployee.designation || '',
                 department: activeEmployee.department?._id || activeEmployee.department || '',
                 salary: activeEmployee.salary || '',
-                role: activeEmployee.role || 'employee',
-                profileImage: activeEmployee?.userId?.profileImage
+                role: activeEmployee.userId?.role || 'employee',
+                phone: activeEmployee.userId?.phone || '',
+                address: activeEmployee.userId?.address || '',
+                city: activeEmployee.userId?.city || '',
+                state: activeEmployee.userId?.state || '',
+                zip: activeEmployee.userId?.zip || '',
+                country: activeEmployee.userId?.country || '',
+                profileImage: activeEmployee?.userId?.profileImage || ''
             });
 
             if (activeEmployee.userId?.profileImage) {
@@ -120,8 +126,7 @@ const EditEmployees = () => {
             }, 1000);
 
         } catch (error) {
-            console.log(error);
-            showNotification("Failed to update employee", "error");
+            showNotification(error?.message || "Failed to update employee", "error");
         } finally {
             setIsSaving(false);
         }

@@ -83,11 +83,11 @@ const EmployeesList = () => {
         try {
             await dispatch(deleteEmployee(employeeToDelete)).unwrap()
             await dispatch(getEmployees()).unwrap();
-
+            showNotification('Employee record updated successfully!');
             setIsDeleteOpen(false);
             setEmployeeToDelete(null);
         } catch (error) {
-            console.log(error);
+            showNotification(error?.message || 'Failed to update employee status', 'error');
         }
     }
 
@@ -345,7 +345,7 @@ const EmployeesList = () => {
                                                             <Edit2 size={14} />
                                                         </button>
                                                         <button
-                                                            onClick={(e) => {
+                                                            onClick={() => {
                                                                 setIsDeleteOpen(true); setEmployeeToDelete(emp._id)
 
                                                             }}
@@ -442,7 +442,7 @@ const EmployeesList = () => {
                                                 <Edit2 size={13} />
                                             </button>
                                             <button
-                                                onClick={(e) => {
+                                                onClick={() => {
                                                     setIsDeleteOpen(true);
                                                     setEmployeeToDelete(emp._id)
                                                 }}

@@ -3,27 +3,47 @@ import bcrypt from "bcrypt";
 
 const createAdmin = async () => {
   try {
-    const admin = await User.findOne({
-      email: "admin@gmail.com",
-    });
+    const isProduction = process.env.NODE_ENV === "production";
+
+    // In production, require explicit non-default environment credentials
+    if (isProduction) {
+      if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) {
+        console.warn("⚠️ Production warning: ADMIN_EMAIL or ADMIN_PASSWORD not configured. Automatic admin seeding skipped.");
+        return;
+      }
+      if (process.env.ADMIN_EMAIL.toLowerCase().trim() === "admin@gmail.com" || process.env.ADMIN_PASSWORD === "admin@123") {
+        console.error("❌ CRITICAL SECURITY ERROR: Default fallback credentials (admin@gmail.com / admin@123) are forbidden in production.");
+        return;
+      }
+    }
+
+    const adminEmail = (process.env.ADMIN_EMAIL || "admin@gmail.com").toLowerCase().trim();
+    const adminPassword = process.env.ADMIN_PASSWORD || "admin@123";
+    const adminName = process.env.ADMIN_NAME || "System Admin";
+
+    const admin = await User.findOne({ email: adminEmail });
 
     if (admin) {
-      console.log("Admin already exists");
+      console.log("ℹ️ System admin account verified.");
       return;
     }
 
-    const hashedPassword = await bcrypt.hash("admin@123", 10);
+    const hashedPassword = await bcrypt.hash(adminPassword, 10);
 
     await User.create({
-      name: "Admin",
-      email: "admin@gmail.com",
+      name: adminName,
+      email: adminEmail,
       password: hashedPassword,
       role: "admin",
     });
 
-    console.log("Admin Created Successfully");
+    if (isProduction) {
+      console.log(`✅ Production Admin account initialized for: ${adminEmail}`);
+    } else {
+      console.log(`[DEV SEED] Admin account initialized for development: ${adminEmail}`);
+    }
   } catch (error) {
-    console.log(error);
+    console.error("Failed to seed admin:", error.message);
   }
 };
 

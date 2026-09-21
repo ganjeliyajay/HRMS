@@ -71,7 +71,7 @@ const EmployeeAttendance = () => {
 
 
 
-    // Hardcoded design values representing today's shift
+    // Calculated status values representing today's shift
     const todayStatus = todayRecord?.status || 'Absent';
     const todayInTime = todayRecord?.checkIn || '--';
     const todayOutTime = todayRecord?.checkOut || '--';
@@ -146,16 +146,16 @@ const EmployeeAttendance = () => {
         try {
             await dispatch(checkIn()).unwrap()
             await dispatch(getMyAttendance()).unwrap()
-        } catch (error) {
-            console.log(error);
+        } catch {
+            // error handled by Redux state
         }
     }
     const handleCheckOut = async () => {
         try {
             await dispatch(checkOut()).unwrap()
             await dispatch(getMyAttendance()).unwrap()
-        } catch (error) {
-            console.log(error);
+        } catch {
+            // error handled by Redux state
         }
     }
 

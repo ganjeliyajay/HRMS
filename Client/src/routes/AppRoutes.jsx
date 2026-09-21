@@ -25,10 +25,14 @@ import ViewEmloyee from "../pages/admin/employees/ViewEmployee";
 import AttendanceDashboard from "../pages/admin/attendance/AttendanceDashboard";
 import SalaryDashboard from "../pages/admin/salary/SalaryDashboard";
 import LeavesDashboard from "../pages/admin/leaves/LeavesDashboard";
+import ReportsDashboard from "../pages/admin/reports/ReportsDashboard";
+import AnnouncementsDashboard from "../pages/admin/announcements/AnnouncementsDashboard";
 
 import EmployeeDashboard from "../pages/employee/EmployeeDashboard";
 import EmployeeProfile from "../pages/employee/EmployeeProfile";
 import EmployeeAttendance from "../pages/employee/EmployeeAttendance";
+import EmployeeLeaves from "../pages/employee/EmployeeLeaves";
+import EmployeePayslips from "../pages/employee/EmployeePayslips";
 
 const AppRoutes = () => {
   return (
@@ -67,6 +71,8 @@ const AppRoutes = () => {
           <Route path="attendance" element={<AttendanceDashboard />} />
           <Route path="salary" element={<SalaryDashboard />} />
           <Route path="leaves" element={<LeavesDashboard />} />
+          <Route path="reports" element={<ReportsDashboard />} />
+          <Route path="announcements" element={<AnnouncementsDashboard />} />
         </Route>
 
         {/* Employee */}
@@ -84,6 +90,8 @@ const AppRoutes = () => {
           <Route index element={<EmployeeDashboard />} />
           <Route path="profile" element={<EmployeeProfile />} />
           <Route path="attendance" element={<EmployeeAttendance />} />
+          <Route path="leaves" element={<EmployeeLeaves />} />
+          <Route path="payslips" element={<EmployeePayslips />} />
         </Route>
       </Routes>
     </BrowserRouter>

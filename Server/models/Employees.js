@@ -9,7 +9,8 @@ const employeeSchema = new mongoose.Schema(
         maritalStatus: { type: String, enum: ["Single", "Married", "Divorced", "Widowed"] },
         designation: { type: String, required: true },
         department: { type: Schema.Types.ObjectId, ref: "Department", required: true },
-        salary: { type: Number, required: true, min: 0 }
+        salary: { type: Number, required: true, min: 0 },
+        status: { type: String, enum: ["Active", "Inactive", "Terminated"], default: "Active" }
     },
     {
         timestamps: true

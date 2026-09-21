@@ -15,7 +15,7 @@ import { addDepartment, getDepartment } from '../../../store/department/Departme
 const AddDepartment = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch()
-  const { dep_loading, dep_error, department } = useSelector(s => s.department)
+  const { dep_loading } = useSelector(s => s.department)
 
   // Form input states
   const [formData, setFormData] = useState({
@@ -41,8 +41,8 @@ const AddDepartment = () => {
         await dispatch(getDepartment()).unwrap()
         navigate('/admin-dashboard/departments')
       }
-    } catch (error) {
-      console.log(error)
+    } catch {
+      // error handled by Redux state
     }
   };
 
@@ -112,7 +112,7 @@ const AddDepartment = () => {
                 name="dep_name"
                 required
                 placeholder="e.g. Artificial Intelligence, Customer Relations"
-                value={formData.name}
+                value={formData.dep_name}
                 onChange={handleChange}
                 className="w-full pl-9 pr-4 py-2.5 bg-gray-50 border border-gray-200 focus:bg-white rounded-xl focus:outline-none focus:ring-1 focus:ring-blue-600 focus:border-blue-600 text-sm font-medium transition-all"
               />
@@ -213,7 +213,7 @@ const AddDepartment = () => {
                 name="dep_description"
                 rows="4"
                 placeholder="Provide a brief summary of the department's role and operations within the organization..."
-                value={formData.description}
+                value={formData.dep_description}
                 onChange={handleChange}
                 className="w-full pl-9 pr-4 py-2.5 bg-gray-50 border border-gray-200 focus:bg-white rounded-xl focus:outline-none focus:ring-1 focus:ring-blue-600 focus:border-blue-600 text-sm font-medium transition-all resize-none"
               />

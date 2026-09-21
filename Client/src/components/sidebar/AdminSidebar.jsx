@@ -23,23 +23,25 @@ import {
     Building
 } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { logout } from '../../store/auth/AuthThunk';
 
 const AdminSidebar = () => {
 
-    const dispatch = useDispatch()
+    const dispatch = useDispatch();
+    const navigate = useNavigate();
 
     // Local state for responsive drawer
     const [isOpen, setIsOpen] = useState(false);
 
-    const { user, loading, error } = useSelector(s => s.auth)
+    const { user } = useSelector(s => s.auth);
 
     // Local state for active menu item interaction
     const [activeItem, setActiveItem] = useState('Dashboard');
 
-    // Local state for premium mock search modal (Command Palette)
+    // Local state for search modal (Command Palette)
     const [isSearchOpen, setIsSearchOpen] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
 
     // Close modals on Escape key press and handle CMD+K / Ctrl+K
     useEffect(() => {
@@ -59,18 +61,13 @@ const AdminSidebar = () => {
 
     const menuItems = [
         { name: 'Dashboard', icon: LayoutDashboard, path: '/admin-dashboard' },
-        { name: 'Employees', icon: Users, badge: '24', path: '/admin-dashboard/employees' },
+        { name: 'Employees', icon: Users, path: '/admin-dashboard/employees' },
         { name: 'Departments', icon: Building2, path: '/admin-dashboard/departments' },
         { name: 'Attendance', icon: CalendarCheck, path: '/admin-dashboard/attendance' },
-        { name: 'Leaves', icon: CalendarDays, badge: '5', path: '/admin-dashboard/leaves' },
+        { name: 'Leaves', icon: CalendarDays, path: '/admin-dashboard/leaves' },
         { name: 'Salary', icon: Wallet, path: '/admin-dashboard/salary' },
-        // { name: 'Recruitment', icon: BriefcaseBusiness, badge: 'New' },
-        // { name: 'Projects', icon: FolderKanban },
-        // { name: 'Performance', icon: BarChart3 },
-        // { name: 'Reports', icon: PieChart },
-        // { name: 'Documents', icon: FileText },
-        // { name: 'Announcements', icon: Megaphone, badge: '•' },
-        // { name: 'Settings', icon: Settings },
+        { name: 'Reports', icon: PieChart, path: '/admin-dashboard/reports' },
+        { name: 'Announcements', icon: Megaphone, path: '/admin-dashboard/announcements' },
     ];
 
     // Helper component to render sidebar contents cleanly
@@ -333,75 +330,52 @@ const AdminSidebar = () => {
                         <Search className="h-5 w-5 text-gray-400 mr-3" />
                         <input
                             type="text"
-                            placeholder="Search dashboard, actions, & settings..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Search pages (Employees, Attendance, Leaves, Reports...)"
                             className="flex-1 bg-transparent border-0 text-gray-900 text-sm placeholder-gray-400 outline-none focus:ring-0 w-full"
                             autoFocus={isSearchOpen}
                         />
                         <button
                             onClick={() => setIsSearchOpen(false)}
-                            className="text-[10px] font-bold text-gray-500 hover:text-gray-900 bg-gray-100 border border-gray-200 px-1.5 py-0.5 rounded-md transition-colors"
+                            className="text-[10px] font-bold text-gray-500 hover:text-gray-900 bg-gray-100 border border-gray-200 px-1.5 py-0.5 rounded-md transition-colors cursor-pointer"
                         >
                             ESC
                         </button>
                     </div>
 
-                    {/* Quick results & suggestions */}
-                    <div className="p-3 max-h-[320px] overflow-y-auto space-y-3.5 bg-white">
-                        <div>
-                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-2">Navigation Suggestions</span>
-                            <div className="mt-1 space-y-0.5">
-                                {[
-                                    { name: 'Go to Dashboard', icon: LayoutDashboard },
-                                    { name: 'View Employee Directory', icon: Users },
-                                    { name: 'Recruitment board', icon: BriefcaseBusiness },
-                                ].map((item) => (
-                                    <button
-                                        key={item.name}
-                                        onClick={() => {
-                                            const trimmed = item.name.replace('Go to ', '').replace('View ', '').replace(' board', '');
-                                            const match = menuItems.find(m => m.name.toLowerCase().includes(trimmed.toLowerCase()));
-                                            if (match) setActiveItem(match.name);
-                                            setIsSearchOpen(false);
-                                        }}
-                                        className="flex items-center justify-between w-full px-2.5 py-2.5 rounded-lg text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-50 transition-all text-left group"
-                                    >
-                                        <div className="flex items-center space-x-2.5">
-                                            <item.icon size={16} className="text-gray-400 group-hover:text-gray-600" />
-                                            <span>{item.name}</span>
-                                        </div>
-                                        <ChevronRight size={14} className="text-gray-400 group-hover:text-gray-600" />
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-
-                        <div>
-                            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-2">Quick Actions</span>
-                            <div className="mt-1 space-y-0.5">
-                                {[
-                                    { name: 'Add New Employee', action: 'Employees' },
-                                    { name: 'Request Payroll Cycle', action: 'Payroll' },
-                                    { name: 'Configure General Settings', action: 'Settings' },
-                                ].map((item) => (
-                                    <button
-                                        key={item.name}
-                                        onClick={() => {
-                                            setActiveItem(item.action);
-                                            setIsSearchOpen(false);
-                                        }}
-                                        className="flex items-center justify-between w-full px-2.5 py-2.5 rounded-lg text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-50 transition-all text-left group"
-                                    >
-                                        <div className="flex items-center space-x-2.5">
-                                            <Command size={16} className="text-gray-400 group-hover:text-gray-600" />
-                                            <span>{item.name}</span>
-                                        </div>
-                                        <span className="text-[10px] font-semibold text-gray-500 bg-gray-100 border border-gray-200 px-2 py-0.5 rounded-full group-hover:text-blue-600 group-hover:border-blue-100 group-hover:bg-blue-50 transition-colors">
-                                            Action
-                                        </span>
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
+                    {/* Quick results & navigation links */}
+                    <div className="p-3 max-h-[320px] overflow-y-auto space-y-1 bg-white">
+                        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-2">Navigation Links</span>
+                        {[
+                            { name: 'Dashboard Overview', path: '/admin-dashboard', icon: LayoutDashboard },
+                            { name: 'Employee Directory', path: '/admin-dashboard/employees', icon: Users },
+                            { name: 'Add New Employee', path: '/admin-dashboard/add-employees', icon: Users },
+                            { name: 'Department Management', path: '/admin-dashboard/departments', icon: Building2 },
+                            { name: 'Add New Department', path: '/admin-dashboard/add-department', icon: Building2 },
+                            { name: 'Attendance Dashboard', path: '/admin-dashboard/attendance', icon: CalendarCheck },
+                            { name: 'Leave Management', path: '/admin-dashboard/leaves', icon: CalendarDays },
+                            { name: 'Salary Management', path: '/admin-dashboard/salary', icon: Wallet },
+                            { name: 'Reports & Analytics', path: '/admin-dashboard/reports', icon: PieChart },
+                            { name: 'Announcements Board', path: '/admin-dashboard/announcements', icon: Megaphone },
+                        ]
+                            .filter(item => item.name.toLowerCase().includes(searchQuery.toLowerCase()))
+                            .map((item) => (
+                                <button
+                                    key={item.name}
+                                    onClick={() => {
+                                        navigate(item.path);
+                                        setIsSearchOpen(false);
+                                    }}
+                                    className="flex items-center justify-between w-full px-2.5 py-2 rounded-lg text-sm text-gray-700 hover:text-gray-950 hover:bg-gray-50 transition-all text-left group cursor-pointer"
+                                >
+                                    <div className="flex items-center space-x-2.5">
+                                        <item.icon size={16} className="text-gray-400 group-hover:text-blue-600 transition-colors" />
+                                        <span>{item.name}</span>
+                                    </div>
+                                    <ChevronRight size={14} className="text-gray-400 group-hover:text-gray-600" />
+                                </button>
+                            ))}
                     </div>
                 </div>
             </div>

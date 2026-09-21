@@ -17,135 +17,18 @@ import {
     Calendar,
     ArrowUpRight
 } from 'lucide-react';
+import { useDispatch, useSelector } from 'react-redux';
+import { approveLeave, getAllLeaves, rejectLeave } from '../../../store/leaves/LeaveThunk';
+import { getDepartment } from '../../../store/department/DepartmentThunk';
 
-const DEPARTMENTS = ['Technology', 'Creative & Design', 'Marketing & Sales', 'Operations'];
 const LEAVE_TYPES = ['Sick Leave', 'Casual Leave', 'Paid Leave', 'Unpaid Leave'];
 
-const INITIAL_LEAVE_RECORDS = [
-    {
-        _id: 'leave-1',
-        employeeId: 'EMP-20260002',
-        name: 'Samantha Vance',
-        email: 'samantha.v@company.com',
-        role: 'employee',
-        designation: 'Lead UI/UX Designer',
-        department: 'Creative & Design',
-        profileImage: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=256',
-        leaveType: 'Casual Leave',
-        startDate: '2026-07-15',
-        endDate: '2026-07-16',
-        days: 2,
-        reason: 'Family gathering/celebration in hometown requiring travel.',
-        status: 'Pending',
-        adminComment: ''
-    },
-    {
-        _id: 'leave-2',
-        employeeId: 'EMP-20260005',
-        name: 'David Kim',
-        email: 'david.kim@company.com',
-        role: 'employee',
-        designation: 'Ops Specialist',
-        department: 'Operations',
-        profileImage: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=100&q=80',
-        leaveType: 'Casual Leave',
-        startDate: '2026-07-18',
-        endDate: '2026-07-19',
-        days: 2,
-        reason: 'Urgent personal work and bank registration formalities.',
-        status: 'Pending',
-        adminComment: ''
-    },
-    {
-        _id: 'leave-3',
-        employeeId: 'EMP-20260006',
-        name: 'Aisha Patel',
-        email: 'aisha.p@company.com',
-        role: 'employee',
-        designation: 'Junior Designer',
-        department: 'Creative & Design',
-        profileImage: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80',
-        leaveType: 'Unpaid Leave',
-        startDate: '2026-07-25',
-        endDate: '2026-08-05',
-        days: 11,
-        reason: 'Preparation and study leave for academic exams.',
-        status: 'Pending',
-        adminComment: ''
-    },
-    {
-        _id: 'leave-4',
-        employeeId: 'EMP-20260001',
-        name: 'Alexander Wright',
-        email: 'alex.wright@company.com',
-        role: 'admin',
-        designation: 'Lead Architect',
-        department: 'Technology',
-        profileImage: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=100&q=80',
-        leaveType: 'Sick Leave',
-        startDate: '2026-07-10',
-        endDate: '2026-07-12',
-        days: 3,
-        reason: 'Wisdom tooth extraction surgery and recovery time.',
-        status: 'Approved',
-        adminComment: 'Rest well. Get doctor certificate on return.'
-    },
-    {
-        _id: 'leave-5',
-        employeeId: 'EMP-20260003',
-        name: 'Marcus Thorne',
-        email: 'm.thorne@company.com',
-        role: 'employee',
-        designation: 'Growth Manager',
-        department: 'Marketing & Sales',
-        profileImage: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=100&q=80',
-        leaveType: 'Paid Leave',
-        startDate: '2026-07-20',
-        endDate: '2026-07-24',
-        days: 5,
-        reason: 'Pre-planned travel/vacation with family.',
-        status: 'Approved',
-        adminComment: 'Approved. Task handovers completed.'
-    },
-    {
-        _id: 'leave-6',
-        employeeId: 'EMP-20260004',
-        name: 'Elena Rostova',
-        email: 'e.rostova@company.com',
-        role: 'employee',
-        designation: 'Frontend Engineer',
-        department: 'Technology',
-        profileImage: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=100&q=80',
-        leaveType: 'Sick Leave',
-        startDate: '2026-07-05',
-        endDate: '2026-07-05',
-        days: 1,
-        reason: 'High fever and viral infection check.',
-        status: 'Approved',
-        adminComment: 'Take care and recover.'
-    },
-    {
-        _id: 'leave-7',
-        employeeId: 'EMP-20260007',
-        name: 'Chloe Dubois',
-        email: 'chloe.d@company.com',
-        role: 'employee',
-        designation: 'Logistics Lead',
-        department: 'Operations',
-        profileImage: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=100&q=80',
-        leaveType: 'Casual Leave',
-        startDate: '2026-07-02',
-        endDate: '2026-07-03',
-        days: 2,
-        reason: 'Shifting to a new apartment layout in Bangalore.',
-        status: 'Rejected',
-        adminComment: 'Operation crisis during these dates. Please coordinate.'
-    }
-];
-
 const LeavesDashboard = () => {
-    // Local list state
-    const [leaveList, setLeaveList] = useState(INITIAL_LEAVE_RECORDS);
+    const dispatch = useDispatch();
+    const API = import.meta.env.VITE_API_IMAGE;
+
+    const { leaves, loading } = useSelector((s) => s.leave);
+    const { department } = useSelector((s) => s.department || { department: [] });
 
     // Search and filters
     const [searchQuery, setSearchQuery] = useState('');
@@ -158,6 +41,12 @@ const LeavesDashboard = () => {
     const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
     const [reviewingRecord, setReviewingRecord] = useState(null);
     const [comment, setComment] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
+    useEffect(() => {
+        dispatch(getAllLeaves());
+        dispatch(getDepartment());
+    }, [dispatch]);
 
     // Trigger toast notification
     const showNotification = (message, type = 'success') => {
@@ -166,10 +55,10 @@ const LeavesDashboard = () => {
     };
 
     // Calculate core metrics
-    const totalRequests = leaveList.length;
-    const pendingRequests = leaveList.filter(r => r.status === 'Pending').length;
-    const approvedRequests = leaveList.filter(r => r.status === 'Approved').length;
-    const rejectedRequests = leaveList.filter(r => r.status === 'Rejected').length;
+    const totalRequests = leaves?.length || 0;
+    const pendingRequests = leaves?.filter(r => r.status === 'Pending').length || 0;
+    const approvedRequests = leaves?.filter(r => r.status === 'Approved').length || 0;
+    const rejectedRequests = leaves?.filter(r => r.status === 'Rejected').length || 0;
 
     // Category breakdown calculations
     let countSick = 0;
@@ -177,7 +66,7 @@ const LeavesDashboard = () => {
     let countPaid = 0;
     let countUnpaid = 0;
 
-    leaveList.forEach(r => {
+    leaves?.forEach(r => {
         if (r.leaveType === 'Sick Leave') countSick++;
         else if (r.leaveType === 'Casual Leave') countCasual++;
         else if (r.leaveType === 'Paid Leave') countPaid++;
@@ -193,13 +82,18 @@ const LeavesDashboard = () => {
     ];
 
     // Filter table list
-    const filteredRecords = leaveList.filter(rec => {
-        const matchesSearch =
-            rec.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            rec.employeeId.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            rec.designation.toLowerCase().includes(searchQuery.toLowerCase());
+    const filteredRecords = (leaves || []).filter(rec => {
+        const empName = rec.employeeId?.userId?.name || rec.name || '';
+        const empId = rec.employeeId?.employeeId || rec.employeeId || '';
+        const empDesig = rec.employeeId?.designation || rec.designation || '';
+        const deptName = rec.employeeId?.department?.dep_name || rec.department || '';
 
-        const matchesDept = selectedDept === 'All' || rec.department === selectedDept;
+        const matchesSearch =
+            empName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            empId.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            empDesig.toLowerCase().includes(searchQuery.toLowerCase());
+
+        const matchesDept = selectedDept === 'All' || deptName === selectedDept;
         const matchesStatus = selectedStatus === 'All' || rec.status === selectedStatus;
         const matchesType = selectedType === 'All' || rec.leaveType === selectedType;
 
@@ -208,6 +102,7 @@ const LeavesDashboard = () => {
 
     // Format dates nicely
     const formatDate = (dateStr) => {
+        if (!dateStr) return '';
         return new Date(dateStr).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
     };
 
@@ -219,21 +114,31 @@ const LeavesDashboard = () => {
     };
 
     // Process leave decision (Approve/Reject)
-    const handleProcessDecision = (status) => {
-        setLeaveList(prev => prev.map(rec => {
-            if (rec._id === reviewingRecord._id) {
-                return {
-                    ...rec,
-                    status: status,
-                    adminComment: comment
-                };
+    const handleProcessDecision = async (decisionStatus) => {
+        if (!reviewingRecord) return;
+        setIsSubmitting(true);
+        try {
+            if (decisionStatus === 'Approved') {
+                await dispatch(approveLeave({ id: reviewingRecord._id, adminComment: comment })).unwrap();
+            } else {
+                await dispatch(rejectLeave({ id: reviewingRecord._id, adminComment: comment })).unwrap();
             }
-            return rec;
-        }));
 
-        showNotification(`Leave request for ${reviewingRecord.name} was ${status.toLowerCase()}!`);
-        setIsReviewModalOpen(false);
-        setReviewingRecord(null);
+            showNotification(`Leave request for ${reviewingRecord.employeeId?.userId?.name || 'Employee'} marked as ${decisionStatus.toLowerCase()}!`);
+            setIsReviewModalOpen(false);
+            setReviewingRecord(null);
+            dispatch(getAllLeaves());
+        } catch (error) {
+            showNotification(error?.message || 'Failed to update leave status', 'error');
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    const getProfileImage = (profileImage) => {
+        if (!profileImage) return 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80';
+        if (profileImage.startsWith('http') || profileImage.startsWith('data:')) return profileImage;
+        return `${API}/${profileImage}`;
     };
 
     return (
@@ -242,7 +147,11 @@ const LeavesDashboard = () => {
             {/* TOAST FEEDBACK */}
             {toast && (
                 <div className="fixed bottom-5 right-5 z-50 animate-bounce flex items-center gap-3 bg-gray-900 text-white px-5 py-3.5 rounded-2xl shadow-xl border border-gray-800">
-                    <CheckCircle2 size={18} className="text-emerald-400" />
+                    {toast.type === 'success' ? (
+                        <CheckCircle2 size={18} className="text-emerald-400" />
+                    ) : (
+                        <AlertCircle size={18} className="text-red-400" />
+                    )}
                     <span className="text-sm font-medium">{toast.message}</span>
                 </div>
             )}
@@ -251,75 +160,62 @@ const LeavesDashboard = () => {
             <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-6 border-b border-gray-200/80 gap-4">
                 <div>
                     <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight flex items-center gap-2">
-                        <span>Leaves & Absences</span>
-                        <span className="bg-purple-100 text-purple-800 text-[10px] px-2.5 py-1 rounded-full font-bold uppercase tracking-wider">
-                            Interactive Mock
+                        <span>Leave Management</span>
+                        <span className="bg-blue-50 text-blue-700 text-xs px-2.5 py-0.5 rounded-full font-bold border border-blue-100">
+                            HR Portal
                         </span>
                     </h1>
                     <p className="text-sm text-gray-500 font-medium mt-1 leading-relaxed">
-                        Track company leave logs, categorize sick/casual allocations, and review pending employee requests.
+                        Authorize, track, and monitor employee time-off requests with real-time balance calculations.
                     </p>
                 </div>
             </header>
 
-            {/* KPI STAT CARDS */}
+            {/* CORE METRICS SUMMARY CARDS */}
             <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-6">
                 
-                {/* Total requests */}
+                {/* Metric 1 */}
                 <div className="bg-white border border-gray-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between hover:shadow-md hover:scale-[1.01] transition-all duration-300 group cursor-default">
                     <div className="space-y-1">
-                        <span className="text-xs font-semibold text-gray-400 block">Total Leave Requests</span>
-                        <span className="text-2xl font-extrabold text-gray-900 block tracking-tight">
-                            {totalRequests} Requests
-                        </span>
-                        <span className="text-[10px] text-gray-500 font-medium block">All logs recorded</span>
+                        <span className="text-xs font-semibold text-gray-400 block">Total Requests</span>
+                        <span className="text-2xl font-extrabold text-gray-900 block tracking-tight">{totalRequests}</span>
+                        <span className="text-[10px] text-gray-500 font-medium block">All Recorded Filings</span>
                     </div>
                     <div className="bg-blue-50 text-blue-600 p-3.5 rounded-xl border border-blue-100/50 group-hover:scale-105 transition-transform duration-300">
                         <CalendarDays size={20} />
                     </div>
                 </div>
 
-                {/* Pending */}
+                {/* Metric 2 */}
                 <div className="bg-white border border-gray-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between hover:shadow-md hover:scale-[1.01] transition-all duration-300 group cursor-default">
                     <div className="space-y-1">
-                        <span className="text-xs font-semibold text-gray-400 block">Pending Reviews</span>
-                        <span className="text-2xl font-extrabold text-amber-600 block tracking-tight flex items-center gap-1.5">
-                            <span>{pendingRequests}</span>
-                            {pendingRequests > 0 && (
-                                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse border border-white" />
-                            )}
-                        </span>
-                        <span className="text-[10px] text-gray-550 text-gray-400 font-bold block uppercase mt-0.5 animate-pulse">
-                            Needs Decision
-                        </span>
+                        <span className="text-xs font-semibold text-gray-400 block">Pending Review</span>
+                        <span className="text-2xl font-extrabold text-amber-600 block tracking-tight">{pendingRequests}</span>
+                        <span className="text-[10px] text-amber-700 font-medium block">Action Required</span>
                     </div>
                     <div className="bg-amber-50 text-amber-600 p-3.5 rounded-xl border border-amber-100/50 group-hover:scale-105 transition-transform duration-300">
                         <Clock size={20} />
                     </div>
                 </div>
 
-                {/* Approved */}
+                {/* Metric 3 */}
                 <div className="bg-white border border-gray-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between hover:shadow-md hover:scale-[1.01] transition-all duration-300 group cursor-default">
                     <div className="space-y-1">
-                        <span className="text-xs font-semibold text-gray-400 block">Approved Leaves</span>
-                        <span className="text-2xl font-extrabold text-emerald-600 block tracking-tight">
-                            {approvedRequests} Requests
-                        </span>
-                        <span className="text-[10px] text-gray-500 font-medium block">Validated successfully</span>
+                        <span className="text-xs font-semibold text-gray-400 block">Approved</span>
+                        <span className="text-2xl font-extrabold text-emerald-600 block tracking-tight">{approvedRequests}</span>
+                        <span className="text-[10px] text-emerald-700 font-medium block">Authorized Absences</span>
                     </div>
                     <div className="bg-emerald-50 text-emerald-600 p-3.5 rounded-xl border border-emerald-100/50 group-hover:scale-105 transition-transform duration-300">
                         <CheckCircle2 size={20} />
                     </div>
                 </div>
 
-                {/* Rejected */}
+                {/* Metric 4 */}
                 <div className="bg-white border border-gray-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between hover:shadow-md hover:scale-[1.01] transition-all duration-300 group cursor-default">
                     <div className="space-y-1">
-                        <span className="text-xs font-semibold text-gray-400 block">Rejected Requests</span>
-                        <span className="text-2xl font-extrabold text-rose-600 block tracking-tight">
-                            {rejectedRequests} Requests
-                        </span>
-                        <span className="text-[10px] text-gray-500 font-medium block">Declined or rescheduled</span>
+                        <span className="text-xs font-semibold text-gray-400 block">Rejected</span>
+                        <span className="text-2xl font-extrabold text-rose-600 block tracking-tight">{rejectedRequests}</span>
+                        <span className="text-[10px] text-rose-700 font-medium block">Declined Inquiries</span>
                     </div>
                     <div className="bg-rose-50 text-rose-600 p-3.5 rounded-xl border border-rose-100/50 group-hover:scale-105 transition-transform duration-300">
                         <XCircle size={20} />
@@ -328,24 +224,29 @@ const LeavesDashboard = () => {
 
             </section>
 
-            {/* LEAVE TYPE DISTRIBUTION */}
+            {/* LEAVE TYPE DISTRIBUTION SUMMARY */}
             <section className="pt-6">
                 <div className="bg-white border border-gray-200/80 rounded-2xl p-6 shadow-xs">
-                    <div className="pb-4 border-b border-gray-100">
-                        <h3 className="text-base font-bold text-gray-900">Leaves Allocation Distribution</h3>
-                        <p className="text-xs text-gray-400 font-medium mt-0.5">Summary of leave logs by category type</p>
+                    <div className="flex items-center justify-between pb-4 border-b border-gray-100">
+                        <div>
+                            <h3 className="text-sm font-bold text-gray-900">Leave Distribution By Category</h3>
+                            <p className="text-xs text-gray-400 font-medium mt-0.5">Ratio of time-off applications categorized across active channels</p>
+                        </div>
+                        <span className="text-xs font-bold text-gray-500 bg-gray-100 px-2.5 py-1 rounded-lg">
+                            {totalRequests} Total Inquiries
+                        </span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-6">
-                        {categoryRatios.map((item, index) => (
-                            <div key={index} className="space-y-2">
-                                <div className="flex items-center justify-between text-xs font-semibold text-gray-700">
-                                    <span>{item.name}</span>
-                                    <span className={`${item.textClass} font-bold`}>{item.count} ({item.percent}%)</span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-5">
+                        {categoryRatios.map((item, idx) => (
+                            <div key={idx} className="space-y-2">
+                                <div className="flex justify-between items-center text-xs font-bold">
+                                    <span className="text-gray-700">{item.name}</span>
+                                    <span className={item.textClass}>{item.count} ({item.percent}%)</span>
                                 </div>
-                                <div className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden">
+                                <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
                                     <div
-                                        className={`h-full bg-gradient-to-r ${item.color} rounded-full transition-all duration-500`}
+                                        className={`h-full rounded-full bg-gradient-to-r ${item.color} transition-all duration-500`}
                                         style={{ width: `${item.percent}%` }}
                                     />
                                 </div>
@@ -386,8 +287,8 @@ const LeavesDashboard = () => {
                                 className="w-full sm:w-auto px-3.5 py-2.5 bg-gray-55 border border-gray-200 rounded-xl text-xs font-semibold text-gray-700 focus:outline-none focus:ring-1 focus:ring-blue-600 focus:border-blue-600"
                             >
                                 <option value="All">All Departments</option>
-                                {DEPARTMENTS.map((dept, i) => (
-                                    <option key={i} value={dept}>{dept}</option>
+                                {(department || []).map((dept) => (
+                                    <option key={dept._id} value={dept.dep_name}>{dept.dep_name}</option>
                                 ))}
                             </select>
                         </div>
@@ -425,6 +326,7 @@ const LeavesDashboard = () => {
                                 <option value="Pending">Pending</option>
                                 <option value="Approved">Approved</option>
                                 <option value="Rejected">Rejected</option>
+                                <option value="Cancelled">Cancelled</option>
                             </select>
                         </div>
 
@@ -450,107 +352,112 @@ const LeavesDashboard = () => {
                                     <th className="py-4 px-6 text-right w-36">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-150/60">
-                                {filteredRecords.length > 0 ? (
-                                    filteredRecords.map((rec) => (
-                                        <tr key={rec._id} className="hover:bg-gray-55/10 transition-all duration-200">
-                                            
-                                            {/* ID */}
-                                            <td className="py-3.5 px-6">
-                                                <span className="text-xs font-bold font-mono text-gray-500 bg-gray-50 border border-gray-200 px-2.5 py-1 rounded-lg">
-                                                    {rec.employeeId}
-                                                </span>
-                                            </td>
-
-                                            {/* Employee details */}
-                                            <td className="py-3.5 px-6">
-                                                <div className="flex items-center gap-3">
-                                                    {rec.profileImage ? (
-                                                        <img
-                                                            src={rec.profileImage}
-                                                            alt={rec.name}
-                                                            className="w-10 h-10 rounded-full object-cover border border-gray-200 flex-shrink-0"
-                                                        />
-                                                    ) : (
-                                                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-xs flex-shrink-0">
-                                                            {rec.name.charAt(0).toUpperCase()}
-                                                        </div>
-                                                    )}
-                                                    <div className="flex flex-col min-w-0">
-                                                        <span className="text-sm font-bold text-gray-900 leading-snug">{rec.name}</span>
-                                                        <span className="text-[11px] text-gray-400 font-semibold leading-none mt-1">{rec.email}</span>
-                                                    </div>
-                                                </div>
-                                            </td>
-
-                                            {/* Department */}
-                                            <td className="py-3.5 px-6">
-                                                <div className="flex items-center gap-2">
-                                                    <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0">
-                                                        <Building2 size={14} />
-                                                    </div>
-                                                    <span className="text-sm font-semibold text-gray-700">{rec.department}</span>
-                                                </div>
-                                            </td>
-
-                                            {/* Type */}
-                                            <td className="py-3.5 px-6 text-sm font-bold text-gray-750 text-gray-700">
-                                                {rec.leaveType}
-                                            </td>
-
-                                            {/* Dates */}
-                                            <td className="py-3.5 px-6 text-xs text-gray-800 font-bold">
-                                                <span>{formatDate(rec.startDate)}</span>
-                                                <span className="text-gray-400 mx-1.5">to</span>
-                                                <span>{formatDate(rec.endDate)}</span>
-                                            </td>
-
-                                            {/* Total days */}
-                                            <td className="py-3.5 px-6 text-sm font-extrabold text-gray-900">
-                                                {rec.days} {rec.days === 1 ? 'day' : 'days'}
-                                            </td>
-
-                                            {/* Status Badge */}
-                                            <td className="py-3.5 px-6">
-                                                <span className={`text-[10px] font-extrabold px-2.5 py-1 rounded-full border ${
-                                                    rec.status === 'Pending'
-                                                        ? 'bg-amber-50 text-amber-700 border-amber-100'
-                                                        : rec.status === 'Approved'
-                                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
-                                                        : 'bg-rose-50 text-rose-700 border-rose-100'
-                                                }`}>
-                                                    {rec.status}
-                                                </span>
-                                            </td>
-
-                                            {/* Actions */}
-                                            <td className="py-3.5 px-6 text-right">
-                                                {rec.status === 'Pending' ? (
-                                                    <button
-                                                        onClick={() => handleReviewClick(rec)}
-                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-100 rounded-xl transition-all outline-none cursor-pointer hover:scale-[1.01]"
-                                                    >
-                                                        <FileText size={12} />
-                                                        <span>Review</span>
-                                                    </button>
-                                                ) : (
-                                                    <button
-                                                        onClick={() => handleReviewClick(rec)}
-                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-gray-500 hover:text-gray-800 bg-gray-50 border border-gray-200 rounded-xl transition-all outline-none cursor-pointer"
-                                                    >
-                                                        <span>Details</span>
-                                                    </button>
-                                                )}
-                                            </td>
-
-                                        </tr>
-                                    ))
-                                ) : (
+                            <tbody className="divide-y divide-gray-150">
+                                {loading ? (
                                     <tr>
-                                        <td colSpan="8" className="py-12 text-center text-sm font-medium text-gray-400">
-                                            No leave requests matched your search criteria.
+                                        <td colSpan="8" className="py-12 text-center text-sm text-gray-500 font-medium">
+                                            Loading leave records...
                                         </td>
                                     </tr>
+                                ) : filteredRecords.length === 0 ? (
+                                    <tr>
+                                        <td colSpan="8" className="py-12 text-center text-sm text-gray-400 font-medium">
+                                            No leave filings found matching the current search & filters.
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    filteredRecords.map((rec) => {
+                                        const empName = rec.employeeId?.userId?.name || rec.name || 'Unknown';
+                                        const empId = rec.employeeId?.employeeId || rec.employeeId || 'N/A';
+                                        const empEmail = rec.employeeId?.userId?.email || rec.email || '';
+                                        const empDesig = rec.employeeId?.designation || rec.designation || '';
+                                        const deptName = rec.employeeId?.department?.dep_name || rec.department || 'General';
+                                        const avatar = rec.employeeId?.userId?.profileImage;
+
+                                        return (
+                                            <tr key={rec._id} className="hover:bg-gray-50/50 transition-colors">
+                                                
+                                                {/* ID */}
+                                                <td className="py-4 px-6">
+                                                    <span className="font-mono text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100/60">
+                                                        {empId}
+                                                    </span>
+                                                </td>
+
+                                                {/* Employee details */}
+                                                <td className="py-4 px-6">
+                                                    <div className="flex items-center gap-3">
+                                                        <img
+                                                            src={getProfileImage(avatar)}
+                                                            alt={empName}
+                                                            className="w-9 h-9 rounded-full object-cover border border-gray-200 shrink-0"
+                                                        />
+                                                        <div className="flex flex-col min-w-0">
+                                                            <span className="text-sm font-bold text-gray-900 truncate leading-tight">
+                                                                {empName}
+                                                            </span>
+                                                            <span className="text-xs text-gray-400 truncate mt-0.5">
+                                                                {empDesig || empEmail}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </td>
+
+                                                {/* Department */}
+                                                <td className="py-4 px-6">
+                                                    <span className="text-xs font-semibold text-gray-700 bg-gray-100 px-2.5 py-1 rounded-lg">
+                                                        {deptName}
+                                                    </span>
+                                                </td>
+
+                                                {/* Type */}
+                                                <td className="py-4 px-6">
+                                                    <span className="text-xs font-bold text-gray-800">
+                                                        {rec.leaveType}
+                                                    </span>
+                                                </td>
+
+                                                {/* Dates */}
+                                                <td className="py-4 px-6">
+                                                    <div className="text-xs font-semibold text-gray-700 leading-snug">
+                                                        {formatDate(rec.startDate)} — {formatDate(rec.endDate)}
+                                                    </div>
+                                                </td>
+
+                                                {/* Days */}
+                                                <td className="py-4 px-6">
+                                                    <span className="text-xs font-extrabold text-gray-900">
+                                                        {rec.totalDays || rec.days || 1} d
+                                                    </span>
+                                                </td>
+
+                                                {/* Status Badge */}
+                                                <td className="py-4 px-6">
+                                                    <span className={`text-[10px] font-extrabold px-3 py-1 rounded-full uppercase tracking-wider border ${
+                                                        rec.status === 'Approved'
+                                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                                                            : rec.status === 'Pending'
+                                                                ? 'bg-amber-50 text-amber-700 border-amber-200/80'
+                                                                : rec.status === 'Cancelled'
+                                                                    ? 'bg-gray-100 text-gray-600 border-gray-200'
+                                                                    : 'bg-rose-50 text-rose-700 border-rose-200/80'
+                                                    }`}>
+                                                        {rec.status}
+                                                    </span>
+                                                </td>
+
+                                                {/* Action */}
+                                                <td className="py-4 px-6 text-right">
+                                                    <button
+                                                        onClick={() => handleReviewClick(rec)}
+                                                        className="px-3.5 py-1.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-bold text-gray-700 transition-all hover:scale-105 shadow-2xs cursor-pointer"
+                                                    >
+                                                        Review
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
                                 )}
                             </tbody>
                         </table>
@@ -558,150 +465,120 @@ const LeavesDashboard = () => {
                 </div>
             </section>
 
-            {/* LEAVE DECISION MODAL */}
+            {/* REVIEW DECISION MODAL */}
             {isReviewModalOpen && reviewingRecord && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-                    
-                    {/* Backdrop */}
-                    <div
-                        onClick={() => setIsReviewModalOpen(false)}
-                        className="absolute inset-0 bg-black/40 backdrop-blur-xs transition-opacity duration-300"
-                    />
-
-                    {/* Modal Panel */}
-                    <div className="relative w-full max-w-lg bg-white/95 backdrop-blur-md border border-gray-200 rounded-3xl p-6 shadow-2xl overflow-hidden transition-all duration-300 transform scale-100 animate-in zoom-in-95">
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-950/40 backdrop-blur-xs animate-in fade-in duration-200">
+                    <div className="bg-white rounded-2xl max-w-lg w-full border border-gray-200 shadow-2xl overflow-hidden scale-100 animate-in zoom-in-95 duration-150">
                         
                         {/* Header */}
-                        <div className="flex items-center justify-between pb-4 border-b border-gray-100">
-                            <h3 className="text-base font-bold text-gray-900">
-                                {reviewingRecord.status === 'Pending' ? 'Review Leave Request' : 'Leave Details'}
-                            </h3>
+                        <div className="p-6 pb-4 border-b border-gray-150 flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100">
+                                    <FileText size={20} />
+                                </div>
+                                <div>
+                                    <h3 className="text-base font-bold text-gray-900">Leave Decision Review</h3>
+                                    <p className="text-xs text-gray-400 font-medium">Verify credentials & approve/reject application</p>
+                                </div>
+                            </div>
                             <button
                                 onClick={() => setIsReviewModalOpen(false)}
-                                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                                className="p-1 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
                             >
-                                <X size={16} />
+                                <X size={18} />
                             </button>
                         </div>
 
-                        {/* Employee Card */}
-                        <div className="mt-4 flex items-center gap-3.5 bg-gray-50 border border-gray-150 rounded-2xl p-3.5">
-                            {reviewingRecord.profileImage ? (
+                        {/* Content */}
+                        <div className="p-6 space-y-5">
+                            
+                            {/* Staff snapshot */}
+                            <div className="flex items-center gap-3.5 p-3.5 bg-gray-50 rounded-xl border border-gray-150">
                                 <img
-                                    src={reviewingRecord.profileImage}
-                                    alt={reviewingRecord.name}
+                                    src={getProfileImage(reviewingRecord.employeeId?.userId?.profileImage)}
+                                    alt={reviewingRecord.employeeId?.userId?.name || 'Staff'}
                                     className="w-11 h-11 rounded-full object-cover border border-gray-200"
                                 />
-                            ) : (
-                                <div className="w-11 h-11 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-xs flex-shrink-0">
-                                    {reviewingRecord.name.charAt(0).toUpperCase()}
+                                <div className="flex-1 min-w-0">
+                                    <h4 className="text-sm font-bold text-gray-900 truncate">
+                                        {reviewingRecord.employeeId?.userId?.name || reviewingRecord.name}
+                                    </h4>
+                                    <div className="flex items-center gap-2 text-xs text-gray-500 mt-0.5">
+                                        <span className="font-mono">{reviewingRecord.employeeId?.employeeId || reviewingRecord.employeeId}</span>
+                                        <span>•</span>
+                                        <span>{reviewingRecord.employeeId?.department?.dep_name || reviewingRecord.department}</span>
+                                    </div>
                                 </div>
-                            )}
-                            <div className="flex flex-col min-w-0">
-                                <span className="text-sm font-bold text-gray-900 leading-snug">{reviewingRecord.name}</span>
-                                <span className="text-[11px] text-gray-400 font-bold tracking-wide uppercase mt-0.5">
-                                    {reviewingRecord.designation} • {reviewingRecord.employeeId}
+                            </div>
+
+                            {/* Details grid */}
+                            <div className="grid grid-cols-2 gap-3 text-xs">
+                                <div className="p-3 bg-gray-50/60 rounded-xl border border-gray-150">
+                                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Category</span>
+                                    <span className="font-bold text-gray-800 text-sm mt-0.5 block">{reviewingRecord.leaveType}</span>
+                                </div>
+                                <div className="p-3 bg-gray-50/60 rounded-xl border border-gray-150">
+                                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Total Days</span>
+                                    <span className="font-bold text-gray-800 text-sm mt-0.5 block">{reviewingRecord.totalDays || reviewingRecord.days} d</span>
+                                </div>
+                            </div>
+
+                            {/* Timeline badge */}
+                            <div className="p-3 bg-blue-50/50 rounded-xl border border-blue-100 flex items-center justify-between text-xs">
+                                <span className="font-bold text-blue-900">Period Duration</span>
+                                <span className="font-semibold text-blue-700">
+                                    {formatDate(reviewingRecord.startDate)} to {formatDate(reviewingRecord.endDate)}
                                 </span>
                             </div>
-                        </div>
 
-                        {/* Details */}
-                        <div className="mt-4 space-y-3.5">
-                            
-                            {/* Summary Metrics row */}
-                            <div className="grid grid-cols-2 gap-3.5">
-                                <div className="bg-gray-50 border border-gray-150 rounded-xl p-2.5">
-                                    <span className="text-[10px] text-gray-400 uppercase tracking-wide block font-semibold">Leave Category</span>
-                                    <span className="text-xs font-bold text-gray-900 block mt-0.5">{reviewingRecord.leaveType}</span>
-                                </div>
-                                <div className="bg-gray-50 border border-gray-150 rounded-xl p-2.5">
-                                    <span className="text-[10px] text-gray-400 uppercase tracking-wide block font-semibold">Leave Days</span>
-                                    <span className="text-xs font-bold text-gray-900 block mt-0.5">{reviewingRecord.days} Days</span>
-                                </div>
-                            </div>
-
-                            {/* Dates row */}
-                            <div className="bg-gray-50 border border-gray-150 rounded-xl p-3 flex items-center justify-between text-xs">
-                                <div>
-                                    <span className="text-[9px] text-gray-400 uppercase tracking-wide font-bold block">From Date</span>
-                                    <span className="font-bold text-gray-800 mt-0.5 block">{formatDate(reviewingRecord.startDate)}</span>
-                                </div>
-                                <ArrowUpRight size={14} className="text-gray-400 rotate-45" />
-                                <div className="text-right">
-                                    <span className="text-[9px] text-gray-400 uppercase tracking-wide font-bold block">To Date</span>
-                                    <span className="font-bold text-gray-800 mt-0.5 block">{formatDate(reviewingRecord.endDate)}</span>
-                                </div>
-                            </div>
-
-                            {/* Reason details */}
-                            <div className="space-y-1">
-                                <span className="text-[10px] text-gray-450 text-gray-400 uppercase tracking-wider block font-bold">Reason Description</span>
-                                <div className="bg-gray-50 border border-gray-150 rounded-xl p-3 text-xs text-gray-700 leading-relaxed font-semibold italic">
+                            {/* Reason box */}
+                            <div>
+                                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">
+                                    Employee Provided Justification
+                                </label>
+                                <div className="p-3 bg-gray-55 rounded-xl border border-gray-150 text-xs text-gray-700 leading-relaxed italic">
                                     "{reviewingRecord.reason}"
                                 </div>
                             </div>
 
-                            {/* Admin Comment field */}
-                            {reviewingRecord.status === 'Pending' ? (
-                                <div className="space-y-1.5">
-                                    <label className="text-[10px] text-gray-450 text-gray-400 uppercase tracking-wider block font-bold">
-                                        Administrator Comments / Remarks
-                                    </label>
-                                    <textarea
-                                        rows="3"
-                                        placeholder="Add check-in remarks (optional)..."
-                                        value={comment}
-                                        onChange={(e) => setComment(e.target.value)}
-                                        className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-600 focus:border-blue-600 transition-all resize-none"
-                                    />
-                                </div>
-                            ) : (
-                                reviewingRecord.adminComment && (
-                                    <div className="space-y-1">
-                                        <span className="text-[10px] text-gray-450 text-gray-400 uppercase tracking-wider block font-bold">Admin Remarks</span>
-                                        <div className="bg-blue-50/40 border border-blue-100 rounded-xl p-3 text-xs text-gray-800 leading-relaxed font-semibold">
-                                            {reviewingRecord.adminComment}
-                                        </div>
-                                    </div>
-                                )
-                            )}
+                            {/* Admin Comment Input */}
+                            <div>
+                                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">
+                                    Administrative Response Comment (Optional)
+                                </label>
+                                <textarea
+                                    rows="2"
+                                    placeholder="Leave feedback or handover conditions for the employee..."
+                                    value={comment}
+                                    onChange={(e) => setComment(e.target.value)}
+                                    className="w-full px-3.5 py-2.5 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-blue-600 focus:border-blue-600 transition-all font-medium text-gray-800"
+                                />
+                            </div>
 
                         </div>
 
-                        {/* Actions */}
-                        <div className="flex items-center justify-end gap-3 pt-5 border-t border-gray-100 mt-5">
+                        {/* Modal Action Buttons */}
+                        <div className="p-6 pt-3 border-t border-gray-150 flex gap-3">
                             <button
-                                type="button"
-                                onClick={() => setIsReviewModalOpen(false)}
-                                className="px-4 py-2.5 rounded-xl border border-gray-200 text-xs font-semibold text-gray-650 hover:bg-gray-50 transition-colors"
+                                disabled={isSubmitting}
+                                onClick={() => handleProcessDecision('Rejected')}
+                                className="flex-1 py-2.5 px-4 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                             >
-                                Close
+                                <XCircle size={15} />
+                                <span>Reject Request</span>
                             </button>
 
-                            {reviewingRecord.status === 'Pending' && (
-                                <div className="flex gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => handleProcessDecision('Rejected')}
-                                        className="px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-100 text-rose-600 text-xs font-bold transition-all hover:bg-rose-100 hover:scale-[1.01] flex items-center gap-1"
-                                    >
-                                        <XCircle size={13} />
-                                        <span>Reject</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => handleProcessDecision('Approved')}
-                                        className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all hover:scale-[1.01] flex items-center gap-1"
-                                    >
-                                        <CheckCircle2 size={13} />
-                                        <span>Approve</span>
-                                    </button>
-                                </div>
-                            )}
+                            <button
+                                disabled={isSubmitting}
+                                onClick={() => handleProcessDecision('Approved')}
+                                className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors shadow-sm shadow-emerald-600/20 cursor-pointer"
+                            >
+                                <Check size={15} />
+                                <span>{isSubmitting ? 'Processing...' : 'Approve Request'}</span>
+                            </button>
                         </div>
 
                     </div>
-
                 </div>
             )}
 

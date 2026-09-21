@@ -65,19 +65,17 @@ const AddEmployees = () => {
     profileImage: null,
 });
 
-console.log(formData)
-
-    // Mock Avatar Upload
+    // Avatar Upload State
     const [imagePreview, setImagePreview] = useState(null);
     const [isSaving, setIsSaving] = useState(false);
 
     const handleInputChange = (e) => {
         const { name, value, files } = e.target;
         if (name === "profileImage") {
-            const file = files[0]
-            setFormData((prev) => ({ ...prev, profileImage: file }))
+            const file = files[0];
+            setFormData((prev) => ({ ...prev, profileImage: file }));
             if (file) {
-                setImagePreview(URL.createObjectURL(file))
+                setImagePreview(URL.createObjectURL(file));
             }
         }
         else {
@@ -87,17 +85,17 @@ console.log(formData)
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        setIsSaving(true)
+        setIsSaving(true);
         try {
-            await dispatch(addEmployees(formData)).unwrap()
+            await dispatch(addEmployees(formData)).unwrap();
             showNotification('Employee added successfully!', 'success');
             setTimeout(() => {
                 navigate('/admin-dashboard/employees');
             }, 1000);
         } catch (error) {
-            console.log(error)
+            showNotification(error?.message || 'Failed to add employee', 'error');
         } finally {
-            setIsSaving(false)
+            setIsSaving(false);
         }
     };
 

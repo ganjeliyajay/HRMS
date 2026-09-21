@@ -11,7 +11,7 @@ import {
     Sparkles,
     TrendingUp
 } from 'lucide-react';
-import { getAllAttendance } from '../../../store/attendance/attendanceThunk';
+import { getAllAttendance } from '../../../store/attendance/AttendanceThunk';
 import { getEmployees } from '../../../store/employees/EmployeesThunk';
 import { getDepartment } from '../../../store/department/DepartmentThunk';
 
@@ -28,7 +28,7 @@ const toISTDateString = (dateInput) => {
             day: '2-digit'
         });
         return formatter.format(date);
-    } catch (e) {
+    } catch {
         const date = new Date(dateInput);
         const istDate = new Date(date.getTime() + (5.5 * 60 * 60 * 1000));
         return istDate.toISOString().split('T')[0];
@@ -70,7 +70,7 @@ const formatTime = (dateInput) => {
             hour12: true,
             timeZone: 'Asia/Kolkata'
         });
-    } catch (e) {
+    } catch {
         return '-';
     }
 };
@@ -156,7 +156,7 @@ const AttendanceDashboard = () => {
     ]
 
     // Helper: Weekly attendance rate calculation (current week specific dates)
-    const getDayRateForDate = (dayISTStr) => {
+    const getDayRateForDate = React.useCallback((dayISTStr) => {
         if (totalEmployees === 0) {
             return 0;
         }
@@ -181,7 +181,7 @@ const AttendanceDashboard = () => {
         return Math.round(
             (dayAttendedCount / totalEmployees) * 100
         );
-    };
+    }, [attendance, totalEmployees]);
 
     // Calculate weeklyTrend representing actual attendance rate for current week's dates
     const weeklyTrend = useMemo(() => {
@@ -194,7 +194,7 @@ const AttendanceDashboard = () => {
             { day: 'Fri', rate: getDayRateForDate(toISTDateString(weekDates[4])) },
             { day: 'Sat', rate: getDayRateForDate(toISTDateString(weekDates[5])) }
         ];
-    }, [attendance, totalEmployees]);
+    }, [getDayRateForDate]);
 
     // Calculate dynamic average target tracking
     const weeklyAverage = weeklyTrend.length > 0
@@ -285,18 +285,7 @@ const AttendanceDashboard = () => {
         return `${apiImageBase}/${profileImage}`;
     };
 
-    const employeeAttendanceList = employees.map((employee) => {
 
-        const attendanceRecord = attendance?.find(
-            (att) => att.employeeId?._id === employee._id
-        );
-
-        return {
-            ...employee,
-            attendance: attendanceRecord || null,
-            attendanceStatus: attendanceRecord?.status || 'absent'
-        };
-    });
 
 
     return (

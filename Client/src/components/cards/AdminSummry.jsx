@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect } from 'react';
 import {
   Users,
   Wallet,
@@ -14,17 +14,27 @@ import {
   UserCheck,
   ChevronRight,
 } from 'lucide-react';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
+import { useNavigate } from 'react-router-dom';
+import { getAdminDashboard } from '../../store/dashboard/DashboardThunk';
 
 const AdminSummry = () => {
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
   const { user } = useSelector((s) => s.auth);
+  const { adminStats } = useSelector((s) => s.dashboard);
+  const API_IMAGE = import.meta.env.VITE_API_IMAGE;
 
-  // Summary statistics list
+  useEffect(() => {
+    dispatch(getAdminDashboard());
+  }, [dispatch]);
+
+  // Dynamic Summary statistics list
   const summaryCards = [
     {
       title: 'Total Employees',
-      value: '1,248',
-      subtitle: '+18 this month',
+      value: adminStats?.totalEmployees !== undefined ? String(adminStats.totalEmployees) : '...',
+      subtitle: `${adminStats?.todayPresent ?? 0} Present Today`,
       icon: Users,
       color: 'bg-blue-600',
       lightBg: 'bg-blue-50',
@@ -33,8 +43,10 @@ const AdminSummry = () => {
     },
     {
       title: 'Monthly Payroll',
-      value: '₹18,75,000',
-      subtitle: 'Paid Successfully',
+      value: adminStats?.hasGeneratedPayroll
+        ? `₹${(adminStats?.actualMonthlyPayroll ?? adminStats?.monthlyPayroll ?? 0).toLocaleString('en-IN')}`
+        : `₹${(adminStats?.estimatedMonthlySalary ?? 0).toLocaleString('en-IN')}`,
+      subtitle: adminStats?.hasGeneratedPayroll ? 'Generated Payroll' : 'Estimated Commitment',
       icon: Wallet,
       color: 'bg-emerald-600',
       lightBg: 'bg-emerald-50',
@@ -43,7 +55,7 @@ const AdminSummry = () => {
     },
     {
       title: 'Pending Leave Requests',
-      value: '34',
+      value: String(adminStats?.pendingLeaves ?? 0),
       subtitle: 'Needs Approval',
       icon: CalendarDays,
       color: 'bg-orange-500',
@@ -53,8 +65,8 @@ const AdminSummry = () => {
     },
     {
       title: 'Departments',
-      value: '12',
-      subtitle: 'Active Departments',
+      value: String(adminStats?.totalDepartments ?? 0),
+      subtitle: 'Active Units',
       icon: Building2,
       color: 'bg-purple-600',
       lightBg: 'bg-purple-50',
@@ -63,48 +75,14 @@ const AdminSummry = () => {
     },
   ];
 
-  // Dummy recent employees data
-  const recentEmployees = [
-    {
-      id: 1,
-      name: 'Courtney Henry',
-      email: 'courtney.henry@example.com',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80',
-      department: 'Development',
-      position: 'Frontend Engineer',
-      status: 'Active',
-      joiningDate: 'Jun 15, 2026',
-    }
-  ];
+  const recentEmployees = adminStats?.recentEmployees || [];
+  const holidays = adminStats?.holidays || [];
 
-
-  // Dummy upcoming holidays
-  const holidays = [
-    {
-      id: 1,
-      name: 'Independence Day',
-      date: 'Jul 04',
-      month: 'JUL',
-      dayNum: '04',
-      daysRemaining: '6 days remaining',
-    },
-    {
-      id: 2,
-      name: 'Raksha Bandhan',
-      date: 'Aug 19',
-      month: 'AUG',
-      dayNum: '19',
-      daysRemaining: '52 days remaining',
-    },
-    {
-      id: 3,
-      name: 'Janmashtami',
-      date: 'Sep 04',
-      month: 'SEP',
-      dayNum: '04',
-      daysRemaining: '68 days remaining',
-    },
-  ];
+  const getAvatarUrl = (avatar) => {
+    if (!avatar) return 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80';
+    if (avatar.startsWith('http') || avatar.startsWith('data:')) return avatar;
+    return `${API_IMAGE}/${avatar}`;
+  };
 
   return (
     <div className="flex-1 min-h-screen bg-gray-50/50 p-4 sm:p-6 pt-20 md:pt-8 md:p-8 overflow-y-auto selection:bg-blue-600 selection:text-white w-full">
@@ -121,7 +99,7 @@ const AdminSummry = () => {
 
         {/* Header Right Action Panel */}
         <div className="flex items-center gap-3.5 flex-wrap sm:flex-nowrap">
-          {/* Mock Search Header Button */}
+          {/* Search Header Button */}
           <div className="relative hidden sm:block">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
@@ -133,17 +111,31 @@ const AdminSummry = () => {
 
           {/* Quick Notification Icons */}
           <div className="flex items-center gap-2">
-            <button className="relative p-2 text-gray-500 hover:text-gray-900 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors shadow-xs group">
+            <button
+              onClick={() => navigate('/admin-dashboard/leaves')}
+              title="Leave Requests"
+              className="relative p-2 text-gray-500 hover:text-gray-900 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors shadow-xs group"
+            >
               <Bell size={18} />
-              <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full border border-white animate-pulse" />
+              {(adminStats?.pendingLeaves ?? 0) > 0 && (
+                <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full border border-white animate-pulse" />
+              )}
             </button>
 
-            <button className="relative p-2 text-gray-500 hover:text-gray-900 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors shadow-xs">
+            <button
+              onClick={() => navigate('/admin-dashboard/employees')}
+              title="Employee Directory"
+              className="relative p-2 text-gray-500 hover:text-gray-900 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors shadow-xs"
+            >
               <Mail size={18} />
               <span className="absolute top-1 right-1 w-2 h-2 bg-blue-600 rounded-full border border-white" />
             </button>
 
-            <button className="p-2 text-gray-500 hover:text-gray-900 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors shadow-xs">
+            <button
+              onClick={() => navigate('/admin-dashboard')}
+              title="Settings"
+              className="p-2 text-gray-500 hover:text-gray-900 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors shadow-xs"
+            >
               <Settings size={18} />
             </button>
           </div>
@@ -193,7 +185,10 @@ const AdminSummry = () => {
               <h3 className="text-base font-bold text-gray-900">Recent Employees</h3>
               <p className="text-xs text-gray-400 font-medium mt-0.5">Recently onboarded staff members</p>
             </div>
-            <button className="text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors">
+            <button
+              onClick={() => navigate('/admin-dashboard/employees')}
+              className="text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors"
+            >
               View All
             </button>
           </div>
@@ -210,37 +205,39 @@ const AdminSummry = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100/80">
-                {recentEmployees.map((emp) => (
-                  <tr key={emp.id} className="hover:bg-gray-50/30 transition-colors">
-                    <td className="py-3.5 px-6">
-                      <div className="flex items-center gap-3">
-                        <img
-                          src={emp.avatar}
-                          alt={emp.name}
-                          className="w-9 h-9 rounded-full object-cover border border-gray-150 flex-shrink-0"
-                        />
-                        <div className="flex flex-col min-w-0">
-                          <span className="text-sm font-semibold text-gray-800 truncate leading-none">{emp.name}</span>
-                          <span className="text-[11px] text-gray-400 truncate mt-1 leading-none">{emp.email}</span>
-                        </div>
-                      </div>
+                {recentEmployees.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" className="py-8 text-center text-xs text-gray-400">
+                      No employees recorded yet. Use Quick Actions to add your first staff member.
                     </td>
-                    <td className="py-3.5 px-4 text-sm font-semibold text-gray-700">{emp.department}</td>
-                    <td className="py-3.5 px-4 text-sm text-gray-505 text-gray-500">{emp.position}</td>
-                    <td className="py-3.5 px-4">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                        emp.status === 'Active'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
-                          : emp.status === 'On Leave'
-                            ? 'bg-amber-50 text-amber-700 border-amber-100'
-                            : 'bg-gray-100 text-gray-600 border-gray-200'
-                      }`}>
-                        {emp.status}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-6 text-right text-xs font-semibold text-gray-500">{emp.joiningDate}</td>
                   </tr>
-                ))}
+                ) : (
+                  recentEmployees.map((emp) => (
+                    <tr key={emp.id} className="hover:bg-gray-50/30 transition-colors">
+                      <td className="py-3.5 px-6">
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={getAvatarUrl(emp.avatar)}
+                            alt={emp.name}
+                            className="w-9 h-9 rounded-full object-cover border border-gray-150 flex-shrink-0"
+                          />
+                          <div className="flex flex-col min-w-0">
+                            <span className="text-sm font-semibold text-gray-800 truncate leading-none">{emp.name}</span>
+                            <span className="text-[11px] text-gray-400 truncate mt-1 leading-none">{emp.email}</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 text-sm font-semibold text-gray-700">{emp.department}</td>
+                      <td className="py-3.5 px-4 text-sm text-gray-500">{emp.position}</td>
+                      <td className="py-3.5 px-4">
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-100">
+                          {emp.status}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-6 text-right text-xs font-semibold text-gray-500">{emp.joiningDate}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -255,17 +252,18 @@ const AdminSummry = () => {
 
           <div className="flex flex-col gap-2.5 justify-center py-2 flex-1">
             {[
-              { label: 'Add Employee', icon: UserPlus, color: 'text-blue-600 bg-blue-50 border-blue-100' },
-              { label: 'Approve Leave', icon: UserCheck, color: 'text-emerald-600 bg-emerald-50 border-emerald-100' },
-              { label: 'Run Payroll', icon: Wallet, color: 'text-purple-600 bg-purple-50 border-purple-100' },
-              { label: 'Add Department', icon: PlusCircle, color: 'text-indigo-600 bg-indigo-50 border-indigo-100' },
-              { label: 'Generate Report', icon: FileText, color: 'text-orange-600 bg-orange-50 border-orange-100' },
+              { label: 'Add Employee', icon: UserPlus, color: 'text-blue-600 bg-blue-50 border-blue-100', path: '/admin-dashboard/add-employees' },
+              { label: 'Review Leaves', icon: UserCheck, color: 'text-emerald-600 bg-emerald-50 border-emerald-100', path: '/admin-dashboard/leaves' },
+              { label: 'Salary & Payroll', icon: Wallet, color: 'text-purple-600 bg-purple-50 border-purple-100', path: '/admin-dashboard/salary' },
+              { label: 'Add Department', icon: PlusCircle, color: 'text-indigo-600 bg-indigo-50 border-indigo-100', path: '/admin-dashboard/add-department' },
+              { label: 'Attendance Log', icon: FileText, color: 'text-orange-600 bg-orange-50 border-orange-100', path: '/admin-dashboard/attendance' },
             ].map((action, idx) => {
               const ActionIcon = action.icon;
               return (
                 <button
                   key={idx}
-                  className="flex items-center justify-between w-full p-2.5 rounded-xl border border-gray-150/80 hover:bg-gray-50/50 hover:border-gray-300/80 transition-all duration-200 group text-left outline-none"
+                  onClick={() => navigate(action.path)}
+                  className="flex items-center justify-between w-full p-2.5 rounded-xl border border-gray-150/80 hover:bg-gray-50/50 hover:border-gray-300/80 transition-all duration-200 group text-left outline-none cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
                     <span className={`p-2 rounded-lg border ${action.color} group-hover:scale-105 transition-transform`}>
@@ -283,48 +281,52 @@ const AdminSummry = () => {
         </div>
       </section>
 
-
       {/* ========================================================================= */}
       {/* THIRD ROW (Upcoming Holidays) */}
       {/* ========================================================================= */}
       <section className="pt-6">
-        {/* Upcoming Holidays Card */}
         <div className="bg-white border border-gray-200/80 rounded-2xl p-6 shadow-xs w-full">
           <div className="pb-5 border-b border-gray-100 flex items-center justify-between">
             <div>
               <h3 className="text-base font-bold text-gray-900">Upcoming Holidays</h3>
-              <p className="text-xs text-gray-400 font-medium mt-0.5">Global calendar days off</p>
+              <p className="text-xs text-gray-400 font-medium mt-0.5">Corporate calendar holidays</p>
             </div>
-            <button className="text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors">
-              View Calendar
+            <button
+              onClick={() => navigate('/admin-dashboard/attendance')}
+              className="text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors"
+            >
+              Attendance Calendar
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5">
-            {holidays.map((h) => (
-              <div
-                key={h.id}
-                className="flex items-center gap-4 p-3 bg-gray-50 border border-gray-200/80 rounded-xl hover:border-gray-300 hover:bg-gray-100/40 transition-all duration-300 cursor-default"
-              >
-                {/* Visual Calendar Block */}
-                <div className="flex flex-col items-center justify-center w-12 h-14 bg-blue-50 border border-blue-100 text-blue-600 rounded-xl select-none flex-shrink-0">
-                  <span className="text-[8px] font-bold tracking-wider leading-none uppercase">{h.month}</span>
-                  <span className="text-lg font-bold leading-none mt-1">{h.dayNum}</span>
-                </div>
+            {holidays.length === 0 ? (
+              <p className="text-xs text-gray-400 col-span-3 py-4 text-center">No upcoming holidays scheduled.</p>
+            ) : (
+              holidays.map((h) => (
+                <div
+                  key={h.id}
+                  className="flex items-center gap-4 p-3 bg-gray-50 border border-gray-200/80 rounded-xl hover:border-gray-300 hover:bg-gray-100/40 transition-all duration-300 cursor-default"
+                >
+                  {/* Visual Calendar Block */}
+                  <div className="flex flex-col items-center justify-center w-12 h-14 bg-blue-50 border border-blue-100 text-blue-600 rounded-xl select-none flex-shrink-0">
+                    <span className="text-[8px] font-bold tracking-wider leading-none uppercase">{h.month}</span>
+                    <span className="text-lg font-bold leading-none mt-1">{h.dayNum}</span>
+                  </div>
 
-                {/* Holiday Info */}
-                <div className="flex-1 min-w-0">
-                  <h4 className="text-sm font-semibold text-gray-800 truncate leading-tight">{h.name}</h4>
-                  <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wide block mt-1">
-                    {h.daysRemaining}
-                  </span>
+                  {/* Holiday Info */}
+                  <div className="flex-1 min-w-0">
+                    <h4 className="text-sm font-semibold text-gray-800 truncate leading-tight">{h.name}</h4>
+                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wide block mt-1">
+                      {h.daysRemaining}
+                    </span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </section>
-
     </div>
   );
 };

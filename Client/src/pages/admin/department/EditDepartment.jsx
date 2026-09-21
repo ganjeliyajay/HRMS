@@ -15,9 +15,9 @@ const EditDepartment = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch()
 
-  const { dep_loading, dep_error, singleDepartment } = useSelector(state => state.department)
+  const { dep_loading, singleDepartment } = useSelector(state => state.department)
 
-  // Mock form input states for visual demonstration
+  // Controlled form input state
   const [formData, setFormData] = useState({
     dep_name: '',
     dep_description: ''

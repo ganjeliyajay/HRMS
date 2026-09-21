@@ -17,36 +17,34 @@ const Login = () => {
                 navigate('/employee-dashboard')
             }
         }
-        dispatch(verifyUser())
-    }, [user])
+        dispatch(verifyUser());
+    }, [user, dispatch, navigate]);
     const [data, setData] = useState({
         email: '',
         password: ''
-    })
+    });
 
     const handleChange = (e) => {
-        const { name, value } = e.target
+        const { name, value } = e.target;
         setData({
             ...data, [name]: value
-        })
-    }
+        });
+    };
     const handleSubmit = async (e) => {
-        e.preventDefault()
+        e.preventDefault();
         try {
-            const res = await dispatch(authLogin(data)).unwrap()
-            console.log(res)
+            const res = await dispatch(authLogin(data)).unwrap();
             if (res.success) {
                 if (res.user.role === 'admin') {
-                    navigate('/admin-dashboard')
+                    navigate('/admin-dashboard');
                 } else {
-                    navigate('/employee-dashboard')
+                    navigate('/employee-dashboard');
                 }
             }
-
-        } catch (error) {
-            console.log(error)
+        } catch {
+            // error handled by redux / UI state
         }
-    }
+    };
 
     return (
         <div className='bg-gray-50 min-h-screen flex items-center justify-center'>

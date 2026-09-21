@@ -273,13 +273,13 @@ const ViewEmloyee = () => {
                 {/* Footer Action Buttons */}
                 <div className="p-6 bg-gray-50 border-t border-gray-100 flex gap-3">
                     <button
-                        onClick={() => showNotification(`Opening salary records for ${singleEmployee?.userId?.name}`)}
+                        onClick={() => navigate('/admin-dashboard/salary')}
                         className="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-md shadow-blue-500/10 hover:shadow-lg transition-all hover:scale-[1.01] cursor-pointer text-center"
                     >
                         Manage Salary
                     </button>
                     <button
-                        onClick={() => showNotification(`Retrieving attendance records for ${singleEmployee?.userId?.name}`)}
+                        onClick={() => navigate('/admin-dashboard/attendance')}
                         className="flex-1 py-2.5 bg-white hover:bg-gray-50 text-gray-700 text-xs font-bold rounded-xl border border-gray-200 shadow-sm transition-all hover:scale-[1.01] cursor-pointer text-center"
                     >
                         Attendance Card

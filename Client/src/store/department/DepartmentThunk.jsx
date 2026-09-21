@@ -31,7 +31,6 @@ export const getDepartmentById = createAsyncThunk('getDepartmentByID', async (id
 
 export const updateDepartment = createAsyncThunk('update', async ({ id, formData }, { rejectWithValue }) => {
     try {
-        console.log(id, formData)
         const res = await API.put(`department/edit/${id}`, formData)
         return res.data
     } catch (error) {
