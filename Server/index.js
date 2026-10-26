@@ -20,6 +20,7 @@ import announcementRoutes from "./routes/announcementRoutes.js";
 import holidayRoutes from "./routes/holidayRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
+import contactRoutes from "./routes/contactRoutes.js";
 
 const app = express();
 
@@ -61,6 +62,7 @@ app.use("/hrms/announcements", announcementRoutes);
 app.use("/hrms/holidays", holidayRoutes);
 app.use("/hrms/notifications", notificationRoutes);
 app.use("/hrms/reports", reportRoutes);
+app.use("/hrms/contact", contactRoutes);
 
 app.use((req, res) => {
     res.status(404).json({

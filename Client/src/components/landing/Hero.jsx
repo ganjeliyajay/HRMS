@@ -12,206 +12,178 @@ import {
   ShieldCheck,
   ChevronDown,
   Building2,
-  FileCheck
+  FileCheck2,
+  Check
 } from 'lucide-react';
 
 const Hero = () => {
   return (
-    <section id="hero" className="relative pt-32 pb-20 md:pt-40 md:pb-28 overflow-hidden">
+    <section id="hero" className="relative pt-32 pb-20 md:pt-40 md:pb-28 overflow-hidden bg-slate-950 text-white">
       {/* Background Gradient Mesh & Grid */}
-      <div className="absolute inset-0 -z-10 pointer-events-none">
-        {/* Subtle dot matrix grid */}
-        <div className="absolute inset-0 bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:24px_24px] opacity-70" />
+      <div className="absolute inset-0 pointer-events-none overflow-hidden">
+        {/* Subtle grid pattern */}
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] opacity-30" />
 
-        {/* Dynamic Colorful Gradient Blobs */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-gradient-to-tr from-blue-400/25 via-indigo-400/20 to-violet-400/25 rounded-full blur-3xl animate-blob" />
-        <div className="absolute top-1/3 left-1/4 w-[400px] h-[300px] bg-cyan-400/15 rounded-full blur-3xl animate-blob animation-delay-2000" />
-        <div className="absolute top-1/2 right-1/4 w-[450px] h-[320px] bg-purple-400/15 rounded-full blur-3xl animate-blob animation-delay-4000" />
+        {/* Ambient Gradient Glows */}
+        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[700px] h-[450px] bg-gradient-to-tr from-blue-600/30 via-indigo-600/25 to-cyan-500/20 rounded-full blur-[120px]" />
+        <div className="absolute top-1/3 -left-40 w-[400px] h-[400px] bg-indigo-700/20 rounded-full blur-[100px]" />
+        <div className="absolute top-1/2 -right-40 w-[450px] h-[450px] bg-blue-700/20 rounded-full blur-[100px]" />
 
-        {/* Soft bottom fade to blend with next section */}
-        <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-white to-transparent" />
+        {/* Soft bottom fade */}
+        <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-slate-950 to-transparent" />
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         {/* Central Hero Header */}
         <div className="text-center max-w-4xl mx-auto">
           {/* Eyebrow Badge */}
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-50/90 border border-blue-200/70 text-blue-700 text-xs sm:text-sm font-semibold mb-6 shadow-xs hover:bg-blue-100/60 transition-colors">
-            <span className="flex h-2 w-2 rounded-full bg-blue-600 relative">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-950/70 border border-blue-700/50 text-blue-300 text-xs sm:text-sm font-semibold mb-6 shadow-sm shadow-blue-900/30 backdrop-blur-md">
+            <span className="flex h-2 w-2 rounded-full bg-blue-400 relative">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
             </span>
-
-            <span className="tracking-wide uppercase font-bold text-[11px] sm:text-xs">
-              SIMPLE HR. BETTER WORKPLACES.
+            <span className="tracking-wide uppercase font-bold text-[11px] sm:text-xs text-blue-200">
+              HEMS HRMS • UNIFIED WORKFORCE PLATFORM
             </span>
-
-            <Sparkles size={14} className="text-indigo-600" />
+            <Sparkles size={14} className="text-blue-400" />
           </div>
 
           {/* Main Headline */}
-          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold text-gray-950 tracking-tight leading-[1.1] mb-6">
-            HEMS HRMS —{' '}
-            <span className="block mt-1 sm:mt-2 text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600">
-              Human Resource Management Made Simpler
+          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold text-white tracking-tight leading-[1.1] mb-6">
+            Simplify HR.{' '}
+            <span className="block mt-1 sm:mt-2 text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-indigo-300 to-cyan-300">
+              Empower Your People.
             </span>
           </h1>
 
           {/* Subtitle */}
-          <p className="text-lg sm:text-xl text-gray-600 font-normal leading-relaxed max-w-3xl mx-auto mb-10">
-            A centralized human resource management application designed to help organizations manage employee records, attendance, leave requests, departments, salary-related workflows, and available HR reports through one connected platform.
+          <p className="text-lg sm:text-xl text-slate-300 font-normal leading-relaxed max-w-3xl mx-auto mb-10">
+            Manage employees, track attendance, handle leave requests, simplify payroll, and monitor your workforce from one easy-to-use HR management platform.
           </p>
 
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12">
-            <a
-              href="#features"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 text-base font-bold text-gray-700 bg-white hover:bg-gray-50 border border-gray-200/90 rounded-2xl shadow-xs hover:border-gray-300 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
-            >
-              <span>Explore Features</span>
-              <ChevronDown size={18} className="text-gray-400" />
-            </a>
-
             <Link
               to="/login"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-4 text-base font-bold text-white bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-700 hover:to-indigo-800 rounded-2xl shadow-lg shadow-blue-600/25 hover:shadow-xl hover:shadow-blue-600/35 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 group"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-8 py-4 text-base font-bold text-white bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 hover:from-blue-500 hover:to-indigo-500 rounded-2xl shadow-xl shadow-blue-600/30 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 group border border-blue-400/40"
             >
-              <span>Sign In to HEMS</span>
+              <span>Get Started</span>
               <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
             </Link>
+
+            <a
+              href="#features"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-4 text-base font-bold text-slate-200 bg-slate-900/80 hover:bg-slate-800 border border-slate-700/80 rounded-2xl shadow-sm hover:border-slate-600 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
+            >
+              <span>Explore Features</span>
+              <ChevronDown size={18} className="text-slate-400" />
+            </a>
           </div>
 
           {/* Micro Value Indicators */}
-          <div className="flex flex-wrap items-center justify-center gap-y-2 gap-x-6 text-xs sm:text-sm font-medium text-gray-500 mb-14">
+          <div className="flex flex-wrap items-center justify-center gap-y-2 gap-x-6 text-xs sm:text-sm font-medium text-slate-400 mb-14">
             <div className="flex items-center gap-1.5">
-              <CheckCircle2 size={16} className="text-emerald-500" />
-              <span>Easy Access Control</span>
+              <CheckCircle2 size={16} className="text-emerald-400" />
+              <span>Role-Based Access (Admin & Staff)</span>
             </div>
-
             <div className="flex items-center gap-1.5">
-              <CheckCircle2 size={16} className="text-blue-500" />
-              <span>Quick Shift Check-In</span>
+              <CheckCircle2 size={16} className="text-blue-400" />
+              <span>Live Attendance & Grace Limits</span>
             </div>
-
             <div className="flex items-center gap-1.5">
-              <CheckCircle2 size={16} className="text-indigo-500" />
-              <span>Easy PDF Payslips</span>
+              <CheckCircle2 size={16} className="text-indigo-400" />
+              <span>Structured Payroll & PDF Payslips</span>
             </div>
-
             <div className="flex items-center gap-1.5">
-              <CheckCircle2 size={16} className="text-purple-500" />
-              <span>Manage Your Team in One Place</span>
+              <CheckCircle2 size={16} className="text-cyan-400" />
+              <span>Centralized Employee Profiles</span>
             </div>
           </div>
         </div>
 
-        {/* Large Decorative Dashboard Mockup Container */}
+        {/* Polished HRMS Dashboard Preview Container */}
         <div className="relative max-w-6xl mx-auto pt-4">
           {/* Subtle Ambient Glow behind mockup */}
-          <div className="absolute -inset-1 bg-gradient-to-r from-blue-500/20 via-indigo-500/20 to-purple-500/20 rounded-3xl blur-2xl -z-10 opacity-70" />
+          <div className="absolute -inset-1 bg-gradient-to-r from-blue-600/30 via-indigo-600/30 to-cyan-500/30 rounded-3xl blur-2xl -z-10 opacity-70" />
 
-          {/* Floating Metric Chip 1: Top Right */}
-          <div className="hidden lg:flex absolute -top-3 -right-6 z-20 items-center gap-3 bg-white/95 backdrop-blur-md p-3.5 rounded-2xl border border-gray-200/80 shadow-xl shadow-gray-200/60 animate-float">
-            <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100">
+          {/* Floating Metric 1: Top Right */}
+          <div className="hidden lg:flex absolute -top-4 -right-6 z-20 items-center gap-3 bg-slate-900/95 backdrop-blur-md p-3.5 rounded-2xl border border-slate-700 shadow-2xl shadow-slate-950/80 animate-float">
+            <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
               <Wallet size={20} />
             </div>
-
             <div>
-              <div className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-                Payroll Paid
+              <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                Monthly Payroll
               </div>
-
-              <div className="text-base font-bold text-gray-900">
+              <div className="text-base font-bold text-white">
                 ₹4,85,000{' '}
-                <span className="text-xs text-emerald-600 font-semibold font-normal">
-                  Fully Paid
+                <span className="text-xs text-emerald-400 font-semibold font-normal ml-1">
+                  Verified
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Floating Metric Chip 2: Bottom Left */}
-          <div className="hidden lg:flex absolute -bottom-5 -left-6 z-20 items-center gap-3 bg-white/95 backdrop-blur-md p-3.5 rounded-2xl border border-gray-200/80 shadow-xl shadow-gray-200/60 animate-float-delayed">
-            <div className="p-2.5 rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
+          {/* Floating Metric 2: Bottom Left */}
+          <div className="hidden lg:flex absolute -bottom-5 -left-6 z-20 items-center gap-3 bg-slate-900/95 backdrop-blur-md p-3.5 rounded-2xl border border-slate-700 shadow-2xl shadow-slate-950/80 animate-float-delayed">
+            <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
               <Clock size={20} />
             </div>
-
             <div>
-              <div className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
+              <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
                 Today's Attendance
               </div>
-
-              <div className="text-base font-bold text-gray-900">
+              <div className="text-base font-bold text-white">
                 96.4%{' '}
-                <span className="text-xs text-blue-600 font-semibold font-normal">
-                  On Time
+                <span className="text-xs text-blue-400 font-semibold font-normal ml-1">
+                  124 Present
                 </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Floating Metric Chip 3: Middle Right */}
-          <div className="hidden xl:flex absolute top-1/2 -right-10 z-20 items-center gap-3 bg-white/95 backdrop-blur-md p-3 rounded-2xl border border-gray-200/80 shadow-xl shadow-gray-200/60 animate-float">
-            <div className="p-2 rounded-xl bg-purple-50 text-purple-600 border border-purple-100">
-              <Users size={18} />
-            </div>
-
-            <div>
-              <div className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
-                Active Staff
-              </div>
-
-              <div className="text-sm font-bold text-gray-900">
-                128 Employees
               </div>
             </div>
           </div>
 
           {/* Main Dashboard Preview Card */}
-          <div className="bg-white rounded-2xl sm:rounded-3xl border border-gray-200/90 shadow-2xl shadow-indigo-950/10 overflow-hidden">
+          <div className="bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-800 shadow-2xl shadow-slate-950/90 overflow-hidden">
             {/* Window Topbar */}
-            <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 bg-gray-50/90 border-b border-gray-200/80">
+            <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 bg-slate-950/90 border-b border-slate-800">
               <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full bg-rose-400" />
-                <span className="w-3 h-3 rounded-full bg-amber-400" />
-                <span className="w-3 h-3 rounded-full bg-emerald-400" />
-
-                <span className="ml-3 text-xs font-semibold text-gray-500 hidden sm:inline">
-                  HEMS HRMS • Interactive Workspace (Sample Demonstration Preview)
+                <span className="w-3 h-3 rounded-full bg-rose-500/80" />
+                <span className="w-3 h-3 rounded-full bg-amber-500/80" />
+                <span className="w-3 h-3 rounded-full bg-emerald-500/80" />
+                <span className="ml-3 text-xs font-semibold text-slate-400 hidden sm:inline">
+                  HEMS HRMS • Operational Executive Dashboard
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 bg-white px-3 py-1 rounded-lg border border-gray-200 text-xs text-gray-400 max-w-[200px] sm:max-w-xs w-full truncate">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              <div className="flex items-center gap-2 bg-slate-900 px-3 py-1 rounded-lg border border-slate-800 text-xs text-slate-400 max-w-[200px] sm:max-w-xs w-full truncate">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 <span className="truncate">
-                  app.hems.internal/admin-dashboard
+                  hems.internal/admin-dashboard
                 </span>
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-300">
-                  Illustrative Demo Data
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                  Illustrative Preview
                 </span>
               </div>
             </div>
 
             {/* Dashboard Content Mockup */}
-            <div className="p-4 sm:p-6 lg:p-8 bg-gray-50/40">
-              {/* Mockup Header Row */}
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-6 border-b border-gray-200 gap-3">
+            <div className="p-4 sm:p-6 lg:p-8 bg-slate-900/60">
+              {/* Header inside mockup */}
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-6 border-b border-slate-800 gap-3">
                 <div>
-                  <h3 className="text-xl font-bold text-gray-900 tracking-tight">
-                    Main Dashboard
-                  </h3>
-
-                  <p className="text-xs text-gray-500 font-medium mt-0.5">
-                    Your team's latest updates
+                  <h2 className="text-xl font-bold text-white tracking-tight">
+                    Workforce Overview
+                  </h2>
+                  <p className="text-xs text-slate-400 font-medium mt-0.5">
+                    Real-time operational summary across all active departments
                   </p>
                 </div>
-
                 <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 px-3 py-1 rounded-xl text-xs font-semibold">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    <span>System Running</span>
+                  <div className="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 px-3 py-1 rounded-xl text-xs font-semibold">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                    <span>System Online</span>
                   </div>
                 </div>
               </div>
@@ -222,54 +194,50 @@ const Hero = () => {
                   {
                     title: 'Total Employees',
                     val: '128',
-                    sub: '124 Present Today',
+                    sub: '124 active today',
                     icon: Users,
-                    color: 'text-blue-600 bg-blue-50 border-blue-100',
+                    color: 'text-blue-400 bg-blue-500/10 border-blue-500/20',
                   },
                   {
-                    title: 'Monthly Payroll',
-                    val: '₹4,85,000',
-                    sub: 'Batched & Verified',
-                    icon: Wallet,
-                    color: 'text-emerald-600 bg-emerald-50 border-emerald-100',
+                    title: 'Attendance Rate',
+                    val: '96.8%',
+                    sub: '4 on approved leave',
+                    icon: Clock,
+                    color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
                   },
                   {
                     title: 'Leave Requests',
                     val: '3 Pending',
-                    sub: 'Need Your Review',
+                    sub: 'Requires manager review',
                     icon: CalendarDays,
-                    color: 'text-amber-600 bg-amber-50 border-amber-100',
+                    color: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
                   },
                   {
-                    title: 'Active Departments',
-                    val: '6 Depts',
-                    sub: 'Across 2 Locations',
+                    title: 'Departments',
+                    val: '6 Active',
+                    sub: 'Engineering, HR, Sales, Ops',
                     icon: Building2,
-                    color: 'text-purple-600 bg-purple-50 border-purple-100',
+                    color: 'text-cyan-400 bg-cyan-500/10 border-cyan-500/20',
                   },
                 ].map((item, idx) => {
                   const Icon = item.icon;
-
                   return (
                     <div
                       key={idx}
-                      className="bg-white p-3.5 sm:p-4 rounded-xl border border-gray-200/80 shadow-xs"
+                      className="p-3 sm:p-4 rounded-2xl bg-slate-800/60 border border-slate-700/60 shadow-xs"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] sm:text-xs font-semibold text-gray-500 truncate">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
                           {item.title}
                         </span>
-
                         <div className={`p-1.5 rounded-lg border ${item.color}`}>
-                          <Icon size={14} />
+                          <Icon size={16} />
                         </div>
                       </div>
-
-                      <div className="mt-2 text-lg sm:text-xl font-bold text-gray-900">
+                      <div className="text-xl sm:text-2xl font-extrabold text-white">
                         {item.val}
                       </div>
-
-                      <div className="text-[10px] text-gray-400 font-medium mt-0.5 truncate">
+                      <div className="text-[11px] text-slate-400 font-medium mt-1 truncate">
                         {item.sub}
                       </div>
                     </div>
@@ -277,165 +245,76 @@ const Hero = () => {
                 })}
               </div>
 
-              {/* Split Content: Table & Live Widget Mockup */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
-                {/* Left: Recent Employee Activity Table */}
-                <div className="lg:col-span-2 bg-white rounded-xl border border-gray-200/80 p-4 sm:p-5 shadow-xs">
-                  <div className="flex items-center justify-between pb-3 border-b border-gray-100 mb-3">
-                    <span className="text-xs sm:text-sm font-bold text-gray-800">
-                      Recent Attendance
+              {/* Mockup split view: Recent Activity & Attendance summary */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-2">
+                {/* Left 2 cols: Employee Attendance Overview */}
+                <div className="lg:col-span-2 p-4 rounded-2xl bg-slate-800/40 border border-slate-700/60">
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="text-xs font-bold text-white uppercase tracking-wider">
+                      Today's Live Check-Ins
                     </span>
-
-                    <span className="text-[11px] font-semibold text-slate-500">
-                      Sample Records
+                    <span className="text-[11px] text-blue-400 font-semibold">
+                      Shift: 09:00 - 18:00
                     </span>
                   </div>
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead>
-                        <tr className="text-[10px] text-gray-400 font-bold uppercase tracking-wider border-b border-gray-100">
-                          <th className="pb-2">Employee</th>
-                          <th className="pb-2 hidden sm:table-cell">Department</th>
-                          <th className="pb-2">Check-in</th>
-                          <th className="pb-2 text-right">Status</th>
-                        </tr>
-                      </thead>
-
-                      <tbody className="divide-y divide-gray-50">
-                        {[
-                          {
-                            name: 'Aditi Sharma',
-                            role: 'Sr. Frontend Engineer',
-                            dept: 'Engineering',
-                            time: '09:02 AM',
-                            status: 'On-Time',
-                            initial: 'AS',
-                            color: 'bg-blue-600',
-                          },
-                          {
-                            name: 'Rahul Verma',
-                            role: 'Product Designer',
-                            dept: 'Design',
-                            time: '09:14 AM',
-                            status: 'On-Time',
-                            initial: 'RV',
-                            color: 'bg-indigo-600',
-                          },
-                          {
-                            name: 'Pooja Patel',
-                            role: 'HR Operations Lead',
-                            dept: 'Human Resources',
-                            time: '08:55 AM',
-                            status: 'On-Time',
-                            initial: 'PP',
-                            color: 'bg-emerald-600',
-                          },
-                          {
-                            name: 'Vikram Singh',
-                            role: 'Backend Architect',
-                            dept: 'Engineering',
-                            time: '09:28 AM',
-                            status: 'Late',
-                            initial: 'VS',
-                            color: 'bg-purple-600',
-                          },
-                        ].map((emp, i) => (
-                          <tr key={i} className="hover:bg-gray-50/50">
-                            <td className="py-2.5 flex items-center gap-2">
-                              <div
-                                className={`w-7 h-7 rounded-full ${emp.color} text-white font-bold flex items-center justify-center text-[10px]`}
-                              >
-                                {emp.initial}
-                              </div>
-
-                              <div className="flex flex-col min-w-0">
-                                <span className="font-semibold text-gray-800 truncate">
-                                  {emp.name}
-                                </span>
-
-                                <span className="text-[10px] text-gray-400 truncate">
-                                  {emp.role}
-                                </span>
-                              </div>
-                            </td>
-
-                            <td className="py-2.5 text-gray-600 font-medium hidden sm:table-cell">
-                              {emp.dept}
-                            </td>
-
-                            <td className="py-2.5 font-mono text-gray-700">
-                              {emp.time}
-                            </td>
-
-                            <td className="py-2.5 text-right">
-                              <span
-                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                                  emp.status === 'On-Time'
-                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                    : 'bg-amber-50 text-amber-700 border border-amber-200'
-                                }`}
-                              >
-                                {emp.status}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                  <div className="space-y-2">
+                    {[
+                      { name: 'Sarah Jenkins', role: 'Frontend Engineer', dept: 'Engineering', in: '08:55 AM', status: 'On-Time', badge: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' },
+                      { name: 'David Chen', role: 'DevOps Specialist', dept: 'Infrastructure', in: '08:58 AM', status: 'On-Time', badge: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' },
+                      { name: 'Priya Sharma', role: 'Product Designer', dept: 'Design', in: '09:12 AM', status: 'Grace In (2/3)', badge: 'text-amber-400 bg-amber-500/10 border-amber-500/30' },
+                    ].map((row, i) => (
+                      <div
+                        key={i}
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/60 border border-slate-800 text-xs"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center font-bold text-[10px] text-white">
+                            {row.name.split(' ').map(n => n[0]).join('')}
+                          </div>
+                          <div>
+                            <div className="font-semibold text-white">{row.name}</div>
+                            <div className="text-[10px] text-slate-400">{row.role} • {row.dept}</div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className="text-[11px] font-mono text-slate-300 hidden sm:inline">{row.in}</span>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${row.badge}`}>
+                            {row.status}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
 
-                {/* Right: Employee Quick Clock-In & Upcoming Calendar Mockup */}
-                <div className="bg-white rounded-xl border border-gray-200/80 p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-4">
+                {/* Right col: Pending Approvals & Salary status */}
+                <div className="p-4 rounded-2xl bg-slate-800/40 border border-slate-700/60 flex flex-col justify-between">
                   <div>
-                    <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-                      <span className="text-xs sm:text-sm font-bold text-gray-800">
-                        Clock In / Out
-                      </span>
-
-                      <span className="text-[10px] font-mono font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">
-                        Active
-                      </span>
-                    </div>
-
-                    <div className="my-4 text-center p-3 rounded-xl bg-gradient-to-b from-gray-50 to-gray-100/50 border border-gray-200/60">
-                      <div className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">
-                        Shift Duration
+                    <span className="text-xs font-bold text-white uppercase tracking-wider block mb-3">
+                      Pending Leave Approvals
+                    </span>
+                    <div className="space-y-2">
+                      <div className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800 text-xs">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="font-semibold text-slate-200">Alex Morgan</span>
+                          <span className="text-[10px] text-amber-400 font-bold bg-amber-500/10 px-1.5 py-0.5 rounded">Casual Leave</span>
+                        </div>
+                        <div className="text-[11px] text-slate-400">2 Days (Nov 3 - Nov 4)</div>
                       </div>
-
-                      <div className="text-2xl font-mono font-extrabold text-gray-900 mt-1">
-                        06:42:15
-                      </div>
-
-                      <div className="text-[10px] text-emerald-600 font-semibold mt-0.5">
-                        Shift started at 09:00 AM
+                      <div className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800 text-xs">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="font-semibold text-slate-200">Rohan Mehta</span>
+                          <span className="text-[10px] text-blue-400 font-bold bg-blue-500/10 px-1.5 py-0.5 rounded">Paid Leave</span>
+                        </div>
+                        <div className="text-[11px] text-slate-400">1 Day (Nov 8)</div>
                       </div>
                     </div>
                   </div>
-
-                  {/* Upcoming Holiday strip */}
-                  <div className="border-t border-gray-100 pt-3">
-                    <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block mb-2">
-                      Upcoming Holiday
+                  <div className="pt-3 border-t border-slate-800 mt-3 text-[11px] text-slate-400 flex items-center justify-between">
+                    <span>Batch Payroll: Current</span>
+                    <span className="text-emerald-400 font-semibold flex items-center gap-1">
+                      <Check size={13} /> Ready
                     </span>
-
-                    <div className="flex items-center gap-3 p-2 rounded-lg bg-blue-50/70 border border-blue-100">
-                      <div className="w-9 h-9 rounded-lg bg-blue-600 text-white flex flex-col items-center justify-center font-bold text-[9px] leading-tight">
-                        <span>OCT</span>
-                        <span className="text-xs">02</span>
-                      </div>
-
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-gray-900 truncate">
-                          Gandhi Jayanti
-                        </div>
-
-                        <div className="text-[10px] text-blue-700 font-semibold">
-                          National Holiday
-                        </div>
-                      </div>
-                    </div>
                   </div>
                 </div>
               </div>
