@@ -86,8 +86,41 @@ export const downloadPayslipPDF = (payslip) => {
         styles: { fontSize: 8.5, cellPadding: 2.5 }
     });
 
-    // 4. Net Salary Highlight Box
-    const finalY = Math.max(doc.lastAutoTable.finalY, startTableY + 45) + 8;
+    // 4. Late Penalty Breakdown Note (if applicable)
+    let currentY = Math.max(doc.lastAutoTable.finalY, startTableY + 45) + 4;
+    if (payslip.latePenaltyBreakdown && payslip.latePenaltyBreakdown.length > 0) {
+        doc.setTextColor(180, 83, 9);
+        doc.setFontSize(8);
+        doc.setFont("helvetica", "bold");
+        doc.text("Late Attendance Penalty Audit:", 14, currentY);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.5);
+        doc.setTextColor(100, 116, 139);
+        const breakdownText = payslip.latePenaltyBreakdown.map(
+            item => `• Incident #${item.lateArrivalNumber} (${new Date(item.date).toLocaleDateString("en-IN")}): INR ${item.penaltyAmount}`
+        ).slice(0, 3).join("   |   ");
+        doc.text(breakdownText, 14, currentY + 4);
+        currentY += 8;
+    }
+
+    // 4.1. Excess / Unpaid Leave Audit Note (if applicable)
+    if (payslip.excessLeaveBreakdown && payslip.excessLeaveBreakdown.length > 0) {
+        doc.setTextColor(190, 24, 93);
+        doc.setFontSize(8);
+        doc.setFont("helvetica", "bold");
+        doc.text("Excess / Unpaid Leave Salary Deductions:", 14, currentY);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.5);
+        doc.setTextColor(100, 116, 139);
+        const leaveBreakdownText = payslip.excessLeaveBreakdown.map(
+            item => `• ${new Date(item.leaveStartDate).toLocaleDateString("en-IN")}: ${item.excessDays} unpaid day(s) @ INR ${item.dailyRate}/day = -INR ${item.deductionAmount}`
+        ).slice(0, 3).join("   |   ");
+        doc.text(leaveBreakdownText, 14, currentY + 4);
+        currentY += 8;
+    }
+
+    // 5. Net Salary Highlight Box
+    const finalY = currentY + 2;
     doc.setFillColor(243, 244, 246);
     doc.roundedRect(14, finalY, 182, 22, 3, 3, "F");
 

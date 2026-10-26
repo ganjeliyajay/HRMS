@@ -14,7 +14,10 @@ import Holiday from "../models/Holiday.js";
 import Announcement from "../models/Announcement.js";
 import Payroll from "../models/Payroll.js";
 import Notification from "../models/Notification.js";
-import { getISTStartOfDay, getISTEndOfDay, getISTStartOfMonth, getISTStartOfYear } from "../utils/timeZone.js";
+import LatePenalty from "../models/LatePenalty.js";
+import { getISTStartOfDay, getISTEndOfDay, getISTStartOfMonth, getISTStartOfYear, getISTMonthAndYear, formatHolidayItem } from "../utils/timeZone.js";
+import { calculateEmployeeLeaveBalances } from "../utils/leaveCalculations.js";
+import { calculateEmployeeLateSummary } from "./AttendanceController.js";
 
 // Ensure uploads directory exists
 const uploadDir = "public/uploads";
@@ -548,6 +551,7 @@ export const deleteEmployee = async (req, res) => {
             Salary.deleteMany({ employeeId: id }),
             Attendance.deleteMany({ employeeId: id }),
             Leave.deleteMany({ employeeId: id }),
+            LatePenalty.deleteMany({ employeeId: id }),
             Notification.deleteMany({ recipient: employee.userId })
         ]);
 
@@ -713,22 +717,10 @@ export const getEmployeeDashboard = async (req, res) => {
 
         const loggedHoursThisMonth = monthlyAttendance.reduce((acc, curr) => acc + (Number(curr.workingHours) || 0), 0);
 
-        // 3. Dynamic Leave Balance: 24 days total per year in IST
-        const startOfYear = getISTStartOfYear();
-        const approvedLeaves = await Leave.find({
-            employeeId: employee._id,
-            status: "Approved",
-            startDate: { $gte: startOfYear }
-        });
-
-        const usedDays = approvedLeaves.reduce((acc, curr) => acc + (Number(curr.totalDays) || 0), 0);
-        const pendingLeavesCount = await Leave.countDocuments({
-            employeeId: employee._id,
-            status: "Pending"
-        });
-
-        const totalLeaveEntitlement = 24;
-        const remainingLeaves = Math.max(0, totalLeaveEntitlement - usedDays);
+        // 3. Dynamic Authoritative Leave Balance & Late Attendance Summary in IST
+        const { month, year } = req.query;
+        const leaveBalance = await calculateEmployeeLeaveBalances(employee._id, month, year);
+        const lateSummary = await calculateEmployeeLateSummary(employee._id, month, year);
 
         // 4. Recent leaves
         const recentLeaves = await Leave.find({ employeeId: employee._id })
@@ -745,12 +737,14 @@ export const getEmployeeDashboard = async (req, res) => {
             .lean();
 
         // 6. Upcoming holidays
-        const upcomingHolidays = await Holiday.find({
+        const rawUpcomingHolidays = await Holiday.find({
             date: { $gte: startOfDay }
         })
             .sort({ date: 1 })
             .limit(4)
             .lean();
+
+        const upcomingHolidays = rawUpcomingHolidays.map(h => formatHolidayItem(h));
 
         // 7. Next Estimated Paycheck
         const activeSalary = await Salary.findOne({ employeeId: employee._id, status: "active" });
@@ -782,12 +776,8 @@ export const getEmployeeDashboard = async (req, res) => {
                     status: "not_marked"
                 },
                 loggedHoursThisMonth: Number(loggedHoursThisMonth.toFixed(1)),
-                leaveBalance: {
-                    remaining: remainingLeaves,
-                    total: totalLeaveEntitlement,
-                    used: usedDays,
-                    pending: pendingLeavesCount
-                },
+                leaveBalance,
+                lateSummary,
                 estimatedPaycheck,
                 recentLeaves,
                 announcements,

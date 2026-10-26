@@ -20,30 +20,27 @@ import {
     X,
     ChevronRight,
     Command,
-    Building
+    Building,
+    Calendar,
+    AlertTriangle
 } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { logout } from '../../store/auth/AuthThunk';
 
 const AdminSidebar = () => {
 
     const dispatch = useDispatch();
     const navigate = useNavigate();
+    const location = useLocation();
 
-    // Local state for responsive drawer
     const [isOpen, setIsOpen] = useState(false);
 
     const { user } = useSelector(s => s.auth);
 
-    // Local state for active menu item interaction
-    const [activeItem, setActiveItem] = useState('Dashboard');
-
-    // Local state for search modal (Command Palette)
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
 
-    // Close modals on Escape key press and handle CMD+K / Ctrl+K
     useEffect(() => {
         const handleKeyDown = (e) => {
             if (e.key === 'Escape') {
@@ -64,43 +61,55 @@ const AdminSidebar = () => {
         { name: 'Employees', icon: Users, path: '/admin-dashboard/employees' },
         { name: 'Departments', icon: Building2, path: '/admin-dashboard/departments' },
         { name: 'Attendance', icon: CalendarCheck, path: '/admin-dashboard/attendance' },
+        { name: 'Late Penalties', icon: AlertTriangle, path: '/admin-dashboard/late-penalties' },
         { name: 'Leaves', icon: CalendarDays, path: '/admin-dashboard/leaves' },
+        { name: 'Holidays', icon: Calendar, path: '/admin-dashboard/holidays' },
         { name: 'Salary', icon: Wallet, path: '/admin-dashboard/salary' },
         { name: 'Reports', icon: PieChart, path: '/admin-dashboard/reports' },
         { name: 'Announcements', icon: Megaphone, path: '/admin-dashboard/announcements' },
     ];
 
-    // Helper component to render sidebar contents cleanly
+    const isItemActive = (item) => {
+        const path = location.pathname;
+        if (item.path === '/admin-dashboard') {
+            return path === '/admin-dashboard' || path === '/admin-dashboard/';
+        }
+        if (item.path === '/admin-dashboard/employees') {
+            return path.startsWith('/admin-dashboard/employees') || path.startsWith('/admin-dashboard/add-employees');
+        }
+        if (item.path === '/admin-dashboard/departments') {
+            return path.startsWith('/admin-dashboard/departments') || path.startsWith('/admin-dashboard/add-department') || path.startsWith('/admin-dashboard/edit-department');
+        }
+        return path.startsWith(item.path);
+    };
+
     const SidebarContent = ({ isMobile = false }) => {
         return (
             <div className="flex flex-col h-full bg-white border-r border-gray-200 text-gray-700 select-none shadow-sm">
-                {/* Top Branding Section */}
-                <div className="p-6 pb-3 flex items-center justify-between">
+                <div className="p-6 pb-3 flex items-center justify-between relative">
                     <div className="flex items-center space-x-3">
-                        {/* Circular company logo placeholder */}
-                        <div className="relative flex items-center justify-center w-10 h-10 rounded-full bg-blue-600 text-white shadow-sm font-bold text-lg select-none">
-                            M
-                        </div>
+                        <img
+                            src="/hems-logo.svg"
+                            alt="HEMS HRMS Logo"
+                            className="w-10 h-10 rounded-xl shadow-xs shrink-0"
+                        />
 
-                        {/* Organization Info */}
                         <div className="flex flex-col">
-                            <span className="text-sm font-semibold text-gray-900 tracking-tight leading-tight">HR Management System</span>
-                            <span className="text-[10px] font-medium text-gray-500 uppercase tracking-wider mt-0.5">Admin Dashboard</span>
+                            <span className="text-sm font-bold text-gray-900 tracking-tight leading-tight">HEMS HRMS</span>
+                            <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-wider mt-0.5">Admin Workspace</span>
                         </div>
                     </div>
 
-                    {/* Close button for mobile drawer */}
                     {isMobile && (
                         <button
                             onClick={() => setIsOpen(false)}
-                            className="p-1.5  absolute right-4 mt-0.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors duration-200"
+                            className="p-1.5 absolute right-4 top-6 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors duration-200"
                         >
                             <X size={18} />
                         </button>
                     )}
                 </div>
 
-                {/* Search Bar Button */}
                 <div className="px-4 py-3">
                     <button
                         onClick={() => {
@@ -119,18 +128,16 @@ const AdminSidebar = () => {
                     </button>
                 </div>
 
-                {/* Navigation Items (Scrollable middle section) */}
                 <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-0.5 scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent">
                     {menuItems.map((item) => {
                         const Icon = item.icon;
-                        const isActive = activeItem === item.name;
+                        const isActive = isItemActive(item);
 
                         return (
                             <NavLink
                                 to={item.path}
                                 key={item.name}
                                 onClick={() => {
-                                    setActiveItem(item.name);
                                     if (isMobile) setIsOpen(false);
                                 }}
                                 className={`relative flex items-center justify-between w-full px-3.5 py-2.5 rounded-xl transition-all duration-200 group outline-none focus:ring-1 focus:ring-gray-200 ${isActive
@@ -138,7 +145,6 @@ const AdminSidebar = () => {
                                     : 'text-gray-700 hover:text-gray-900 hover:bg-gray-100 hover:scale-[1.01]'
                                     }`}
                             >
-                                {/* Active Indicator Line inside active button */}
                                 {isActive && (
                                     <span className="absolute left-1 top-1/2 -translate-y-1/2 w-1 h-5 bg-white rounded-r-full" />
                                 )}
@@ -152,7 +158,6 @@ const AdminSidebar = () => {
                                     <span className="text-sm font-medium tracking-wide">{item.name}</span>
                                 </div>
 
-                                {/* Optional Status badges */}
                                 {item.badge && (
                                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold transition-all duration-200 ${item.badge === 'New'
                                         ? 'bg-emerald-50 text-emerald-700 border border-emerald-100 text-[9px] font-bold'
@@ -172,72 +177,36 @@ const AdminSidebar = () => {
                     })}
                 </nav>
 
-                {/* Divider */}
                 <div className="h-px bg-gray-200 mx-4" />
 
-                {/* Bottom Section */}
                 <div className="p-4 space-y-3">
-                    {/* Current Admin Card */}
                     <div className="flex items-center justify-between bg-gray-50 border border-gray-200 rounded-2xl p-3.5">
                         <div className="flex items-center space-x-3">
-                            {/* Circular Avatar */}
                             <div className="relative">
                                 <img
                                     src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=100&q=80"
-                                    alt="Alexander Wright"
+                                    alt={user?.name || "Admin"}
                                     className="w-10 h-10 rounded-full object-cover border border-gray-200"
                                 />
-                                {/* Active online status badge (Green dot) */}
                                 <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />
                             </div>
 
-                            {/* Profile details */}
                             <div className="flex flex-col min-w-0">
-                                <span className="text-sm font-semibold text-gray-900 truncate leading-tight">{user.name}</span>
+                                <span className="text-sm font-semibold text-gray-900 truncate leading-tight">{user?.name || 'Administrator'}</span>
                                 <span className="text-[11px] text-gray-500 font-medium truncate mt-0.5">Super Admin</span>
                             </div>
                         </div>
 
-                        {/* Status Badge (Online text) */}
                         <div className="flex items-center space-x-1 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-full">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                             <span className="text-[9px] font-bold text-emerald-700 uppercase tracking-wider">Online</span>
                         </div>
                     </div>
 
-                    {/* Quick action buttons below card */}
                     <div className="space-y-1">
                         <button
-                            onClick={() => {
-                                setActiveItem('Settings');
-                                if (isMobile) setIsOpen(false);
-                            }}
-                            className={`flex items-center space-x-3 w-full px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 group outline-none ${activeItem === 'Settings'
-                                ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/10 scale-[1.01]'
-                                : 'text-gray-700 hover:text-gray-900 hover:bg-gray-100 hover:scale-[1.01]'
-                                }`}
-                        >
-                            <Settings size={18} className={`transition-colors ${activeItem === 'Settings' ? 'text-white' : 'text-gray-500 group-hover:text-gray-700'}`} />
-                            <span>Settings</span>
-                        </button>
-
-                        {/* <button
-                            onClick={() => {
-                                setActiveItem('Help Center');
-                                if (isMobile) setIsOpen(false);
-                            }}
-                            className={`flex items-center space-x-3 w-full px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 group outline-none ${activeItem === 'Help Center'
-                                    ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/10 scale-[1.01]'
-                                    : 'text-gray-700 hover:text-gray-900 hover:bg-gray-100 hover:scale-[1.01]'
-                                }`}
-                        >
-                            <CircleHelp size={18} className={`transition-colors ${activeItem === 'Help Center' ? 'text-white' : 'text-gray-500 group-hover:text-gray-700'}`} />
-                            <span>Help Center</span>
-                        </button> */}
-
-                        <button
                             onClick={() => dispatch(logout())}
-                            className="flex items-center space-x-3 w-full px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 text-gray-700 hover:text-red-600 hover:bg-red-50 border border-transparent hover:border-red-100 hover:scale-[1.01] group outline-none"
+                            className="flex items-center space-x-3 w-full px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 text-gray-700 hover:text-red-600 hover:bg-red-50 border border-transparent hover:border-red-100 hover:scale-[1.01] group outline-none cursor-pointer"
                         >
                             <LogOut size={18} className="text-gray-500 group-hover:text-red-600 transition-colors" />
                             <span>Logout</span>
@@ -245,9 +214,7 @@ const AdminSidebar = () => {
                     </div>
                 </div>
 
-                {/* Footer */}
                 <div className="px-6 pb-6 pt-2 flex flex-col space-y-0.5 border-t border-gray-100">
-                    {/* <span className="text-[10px] font-semibold text-gray-400 tracking-wider">v1.0</span> */}
                     <span className="text-[9px] text-gray-400">&copy; {new Date().getFullYear()} HR Management System</span>
                 </div>
             </div>
@@ -256,9 +223,6 @@ const AdminSidebar = () => {
 
     return (
         <>
-            {/* ========================================================================= */}
-            {/* MOBILE TRIGGER HEADER (Visible only on screens smaller than medium 'md') */}
-            {/* ========================================================================= */}
             <header className="md:hidden flex items-center justify-between w-full h-16 px-4 bg-white border-b border-gray-200 fixed top-0 left-0 z-30 select-none shadow-sm">
                 <div className="flex items-center space-x-3">
                     <div className="flex items-center justify-center w-8 h-8 rounded-full bg-blue-600 text-white font-bold text-sm">
@@ -275,30 +239,17 @@ const AdminSidebar = () => {
                 </button>
             </header>
 
-            {/* Padding space to shift page content down on mobile views */}
-            <div className="md:hidden h-16 w-full" />
-
-            {/* ========================================================================= */}
-            {/* DESKTOP SIDEBAR (Persistent, sticky left sidebar for medium screen +) */}
-            {/* ========================================================================= */}
-            <aside className="hidden md:flex flex-col w-[280px] h-screen sticky top-0 left-0 flex-shrink-0 z-20 border-r border-gray-200">
+            <aside className="hidden md:flex flex-col w-[280px] h-full flex-shrink-0 z-20 border-r border-gray-200 bg-white">
                 <SidebarContent />
             </aside>
-
-            {/* ========================================================================= */}
-            {/* MOBILE SIDEBAR DRAWER (Collapsible Overlay Drawer) */}
-            {/* ========================================================================= */}
             <div
                 className={`fixed inset-0 z-40 md:hidden transition-all duration-300 ${isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
                     }`}
             >
-                {/* Backdrop overlay */}
                 <div
                     onClick={() => setIsOpen(false)}
                     className="absolute inset-0 bg-black/40 backdrop-blur-xs transition-opacity"
                 />
-
-                {/* Sliding Sidebar Drawer */}
                 <div
                     className={`absolute top-0 left-0 bottom-0 w-[280px] z-50 transform transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : '-translate-x-full'
                         }`}
@@ -307,25 +258,18 @@ const AdminSidebar = () => {
                 </div>
             </div>
 
-            {/* ========================================================================= */}
-            {/* MOCK COMMAND PALETTE / SEARCH OVERLAY (Microsoft/Linear style CMD+K modal) */}
-            {/* ========================================================================= */}
             <div
                 className={`fixed inset-0 z-50 flex items-start justify-center pt-[15vh] px-4 transition-all duration-300 ${isSearchOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
                     }`}
             >
-                {/* Overlay background */}
                 <div
                     onClick={() => setIsSearchOpen(false)}
                     className="absolute inset-0 bg-black/35 backdrop-blur-xs"
                 />
-
-                {/* Search Modal Content */}
                 <div
                     className={`relative w-full max-w-lg bg-white border border-gray-200 rounded-2xl shadow-xl overflow-hidden transition-all duration-300 transform ${isSearchOpen ? 'scale-100 translate-y-0' : 'scale-95 -translate-y-4'
                         }`}
                 >
-                    {/* Input Header */}
                     <div className="relative flex items-center border-b border-gray-150 px-4 py-3.5">
                         <Search className="h-5 w-5 text-gray-400 mr-3" />
                         <input
@@ -344,7 +288,6 @@ const AdminSidebar = () => {
                         </button>
                     </div>
 
-                    {/* Quick results & navigation links */}
                     <div className="p-3 max-h-[320px] overflow-y-auto space-y-1 bg-white">
                         <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest px-2">Navigation Links</span>
                         {[
@@ -354,7 +297,9 @@ const AdminSidebar = () => {
                             { name: 'Department Management', path: '/admin-dashboard/departments', icon: Building2 },
                             { name: 'Add New Department', path: '/admin-dashboard/add-department', icon: Building2 },
                             { name: 'Attendance Dashboard', path: '/admin-dashboard/attendance', icon: CalendarCheck },
+                            { name: 'Late Penalties Management', path: '/admin-dashboard/late-penalties', icon: AlertTriangle },
                             { name: 'Leave Management', path: '/admin-dashboard/leaves', icon: CalendarDays },
+                            { name: 'Holiday Management', path: '/admin-dashboard/holidays', icon: Calendar },
                             { name: 'Salary Management', path: '/admin-dashboard/salary', icon: Wallet },
                             { name: 'Reports & Analytics', path: '/admin-dashboard/reports', icon: PieChart },
                             { name: 'Announcements Board', path: '/admin-dashboard/announcements', icon: Megaphone },

@@ -5,7 +5,7 @@ import Leave from "../models/Leave.js";
 import Payroll from "../models/Payroll.js";
 import Holiday from "../models/Holiday.js";
 import Announcement from "../models/Announcement.js";
-import { getISTStartOfDay, getISTEndOfDay, getISTMonthAndYear } from "../utils/timeZone.js";
+import { getISTStartOfDay, getISTEndOfDay, getISTMonthAndYear, formatHolidayItem } from "../utils/timeZone.js";
 
 export const getAdminDashboardStats = async (req, res) => {
     try {
@@ -89,19 +89,7 @@ export const getAdminDashboardStats = async (req, res) => {
             .limit(4)
             .lean();
 
-        const formattedHolidays = upcomingHolidays.map(h => {
-            const hDate = new Date(h.date);
-            const diffDays = Math.ceil((hDate - now) / (1000 * 60 * 60 * 24));
-            return {
-                id: h._id,
-                name: h.name,
-                date: hDate.toLocaleDateString("en-US", { month: "short", day: "2-digit" }),
-                month: hDate.toLocaleDateString("en-US", { month: "short" }).toUpperCase(),
-                dayNum: String(hDate.getDate()).padStart(2, "0"),
-                daysRemaining: diffDays === 0 ? "Today" : `${diffDays} days remaining`,
-                description: h.description
-            };
-        });
+        const formattedHolidays = upcomingHolidays.map(h => formatHolidayItem(h));
 
         // 7. Recent Announcements
         const recentAnnouncements = await Announcement.find()

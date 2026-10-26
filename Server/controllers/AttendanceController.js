@@ -1,6 +1,10 @@
 import Attendance from "../models/Attendance.js";
 import Employee from "../models/Employees.js";
-import { getISTStartOfDay, getISTEndOfDay, getISTHoursAndMinutes } from "../utils/timeZone.js";
+import User from "../models/Users.js";
+import Notification from "../models/Notification.js";
+import LatePenalty from "../models/LatePenalty.js";
+import LatePolicy from "../models/LatePolicy.js";
+import { getISTStartOfDay, getISTEndOfDay, getISTHoursAndMinutes, getISTMonthAndYear } from "../utils/timeZone.js";
 
 export const determineAttendanceStatus = (dateInput = new Date()) => {
     const { totalMinutes } = getISTHoursAndMinutes(dateInput);
@@ -15,6 +19,186 @@ export const determineAttendanceStatus = (dateInput = new Date()) => {
 export const calculateWorkingHours = (checkInDate, checkOutDate) => {
     const workingMs = Math.max(0, new Date(checkOutDate).getTime() - new Date(checkInDate).getTime());
     return Number((workingMs / (1000 * 60 * 60)).toFixed(2));
+};
+
+export const reconcileMonthlyLatePenalties = async (employeeId, month, year) => {
+    const monthStr = String(month).padStart(2, "0");
+    const lastDayOfMonth = new Date(year, month, 0).getDate();
+    const startOfMonth = new Date(`${year}-${monthStr}-01T00:00:00.000+05:30`);
+    const endOfMonth = new Date(`${year}-${monthStr}-${String(lastDayOfMonth).padStart(2, "0")}T23:59:59.999+05:30`);
+
+    let policy = await LatePolicy.findOne({ isActive: true });
+    if (!policy) {
+        policy = await LatePolicy.create({});
+    }
+
+    const monthlyGraceLimit = policy.monthlyGraceLimit ?? 3;
+    const isMonetaryPolicy = policy.penaltyType === "monetary_deduction" && Number(policy.penaltyAmount) > 0;
+
+    // 1. Fetch all 'late' attendances for this employee in this month, strictly ordered chronologically
+    const lateAttendances = await Attendance.find({
+        employeeId,
+        status: "late",
+        date: { $gte: startOfMonth, $lte: endOfMonth }
+    }).sort({ date: 1, checkIn: 1, _id: 1 });
+
+    const validAttendanceIds = lateAttendances.map(a => a._id);
+    const reconciledPenalties = [];
+
+    // 2. Assign strictly 1, 2, 3... in chronological order
+    for (let i = 0; i < lateAttendances.length; i++) {
+        const att = lateAttendances[i];
+        const lateArrivalNumber = i + 1;
+        const isExceeding = lateArrivalNumber > monthlyGraceLimit;
+        const penaltyAmount = isExceeding ? (isMonetaryPolicy ? Number(policy.penaltyAmount) : 0) : 0;
+
+        let remarks = "";
+        if (!isExceeding) {
+            remarks = `Allowed within monthly grace period (Late Incident #${lateArrivalNumber})`;
+        } else if (isMonetaryPolicy) {
+            remarks = `Exceeded monthly late grace allowance (Late Incident #${lateArrivalNumber}). Monetary penalty applied: ₹${penaltyAmount}`;
+        } else if (policy.penaltyType === "monetary_deduction") {
+            remarks = `Exceeded monthly late grace allowance (Late Incident #${lateArrivalNumber}). Monetary policy active, penalty amount requires configuration`;
+        } else {
+            remarks = `Exceeded monthly late grace allowance (Late Incident #${lateArrivalNumber}). Advisory warning issued`;
+        }
+
+        const existingPenalty = await LatePenalty.findOne({ attendanceId: att._id });
+        let statusToSet = "Applied";
+        if (existingPenalty && existingPenalty.status === "Waived") {
+            statusToSet = "Waived";
+        }
+
+        const updateDoc = {
+            employeeId,
+            attendanceId: att._id,
+            date: att.date,
+            month,
+            year,
+            checkInTime: att.checkIn,
+            lateArrivalNumber,
+            isExceedingGrace: isExceeding,
+            penaltyType: policy.penaltyType || "warning",
+            penaltyAmount: statusToSet === "Waived" ? 0 : penaltyAmount,
+            status: statusToSet,
+            remarks
+        };
+
+        const pen = await LatePenalty.findOneAndUpdate(
+            { attendanceId: att._id },
+            { $set: updateDoc },
+            { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
+        reconciledPenalties.push(pen);
+    }
+
+    // 3. Clean up / reverse any un-deducted penalty records whose attendance is no longer 'late' or was removed
+    await LatePenalty.deleteMany({
+        employeeId,
+        month,
+        year,
+        isDeductedInPayroll: false,
+        attendanceId: { $nin: validAttendanceIds }
+    });
+
+    return reconciledPenalties;
+};
+
+export const recordLatePenaltyIfApplicable = async (employeeIdOrAttendance, maybeRecord) => {
+    try {
+        let employeeId;
+        let attendanceRecord;
+
+        if (maybeRecord) {
+            employeeId = employeeIdOrAttendance;
+            attendanceRecord = maybeRecord;
+        } else if (employeeIdOrAttendance && employeeIdOrAttendance.employeeId) {
+            attendanceRecord = employeeIdOrAttendance;
+            employeeId = attendanceRecord.employeeId;
+        } else if (employeeIdOrAttendance) {
+            attendanceRecord = await Attendance.findById(employeeIdOrAttendance);
+            if (!attendanceRecord) return null;
+            employeeId = attendanceRecord.employeeId;
+        }
+
+        if (!attendanceRecord) return null;
+
+        const { month, year } = getISTMonthAndYear(attendanceRecord.date);
+        const monthStr = String(month).padStart(2, "0");
+        const startOfMonth = new Date(`${year}-${monthStr}-01T00:00:00.000+05:30`);
+
+        // If attendance status is not late, run reconciliation to clean up any old penalty
+        if (attendanceRecord.status !== "late") {
+            await reconcileMonthlyLatePenalties(employeeId, month, year);
+            return null;
+        }
+
+        // Reconcile all late attendances chronologically for this employee and month
+        const reconciled = await reconcileMonthlyLatePenalties(employeeId, month, year);
+        const penalty = reconciled.find(p => p.attendanceId.toString() === attendanceRecord._id.toString()) ||
+            await LatePenalty.findOne({ attendanceId: attendanceRecord._id });
+
+        if (!penalty) return null;
+
+        let policy = await LatePolicy.findOne({ isActive: true });
+        if (!policy) policy = await LatePolicy.create({});
+        const lateArrivalNumber = penalty.lateArrivalNumber;
+        const isExceeding = penalty.isExceedingGrace;
+        const isMonetary = policy.penaltyType === "monetary_deduction" && Number(policy.penaltyAmount) > 0;
+
+        // Employee Notification (idempotent, only dispatch once per incident)
+        try {
+            const emp = await Employee.findById(employeeId).select("userId employeeId");
+            if (emp && emp.userId) {
+                const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+                const monthName = monthNames[month] || `Month ${month}`;
+
+                if (lateArrivalNumber === (policy.monthlyGraceLimit ?? 3)) {
+                    const notifTitle = "Late Arrival Grace Exhausted";
+                    const existingNotif = await Notification.findOne({
+                        recipient: emp.userId,
+                        title: notifTitle,
+                        createdAt: { $gte: startOfMonth }
+                    });
+                    if (!existingNotif) {
+                        await Notification.create({
+                            recipient: emp.userId,
+                            title: notifTitle,
+                            message: `You have used your 3rd and final free late arrival for ${monthName} ${year}. Any subsequent late check-ins this month will trigger a penalty under company policy.`,
+                            type: "attendance",
+                            link: "/employee-dashboard/late-penalties"
+                        });
+                    }
+                } else if (isExceeding) {
+                    const notifTitle = isMonetary ? "Late Attendance Penalty Applied" : "Late Attendance Warning";
+                    const existingNotif = await Notification.findOne({
+                        recipient: emp.userId,
+                        message: { $regex: new RegExp(`Incident #${lateArrivalNumber}`, "i") },
+                        createdAt: { $gte: startOfMonth }
+                    });
+                    if (!existingNotif) {
+                        const notifBody = isMonetary
+                            ? `Late check-in #${lateArrivalNumber} for ${monthName} ${year} exceeded your free grace allowance. A penalty of ₹${penaltyAmount} has been recorded.`
+                            : `Late check-in #${lateArrivalNumber} for ${monthName} ${year} exceeded your monthly free grace allowance. Please ensure timely arrivals.`;
+                        await Notification.create({
+                            recipient: emp.userId,
+                            title: notifTitle,
+                            message: notifBody,
+                            type: "attendance",
+                            link: "/employee-dashboard/late-penalties"
+                        });
+                    }
+                }
+            }
+        } catch {
+            // Notification dispatch is non-blocking
+        }
+
+        return penalty;
+    } catch {
+        // non-blocking
+        return null;
+    }
 };
 
 export const checkIn = async (req, res) => {
@@ -61,6 +245,10 @@ export const checkIn = async (req, res) => {
                 checkIn: now,
                 status
             });
+        }
+
+        if (status === "late") {
+            await recordLatePenaltyIfApplicable(employee._id, attendanceRecord);
         }
 
         return res.status(201).json({
@@ -241,6 +429,525 @@ export const getAttendanceByEmployee = async (req, res) => {
         return res.status(200).json({
             success: true,
             attendance
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+// ==========================================
+// LATE CHECK-IN TRACKING & PENALTY SYSTEM
+// ==========================================
+
+export const calculateEmployeeLateSummary = async (employeeId, requestedMonth = null, requestedYear = null) => {
+    const now = new Date();
+    const istCurrent = getISTMonthAndYear(now);
+    const month = Number(requestedMonth) || istCurrent.month;
+    const year = Number(requestedYear) || istCurrent.year;
+
+    const monthStr = String(month).padStart(2, "0");
+    const lastDayOfMonth = new Date(year, month, 0).getDate();
+    const startOfMonth = new Date(`${year}-${monthStr}-01T00:00:00.000+05:30`);
+    const endOfMonth = new Date(`${year}-${monthStr}-${String(lastDayOfMonth).padStart(2, "0")}T23:59:59.999+05:30`);
+
+    // Fetch monthly attendance records
+    const monthlyRecords = await Attendance.find({
+        employeeId,
+        date: { $gte: startOfMonth, $lte: endOfMonth }
+    }).sort({ date: 1 });
+
+    const presentCount = monthlyRecords.filter(a => a.status === "present").length;
+    const lateCount = monthlyRecords.filter(a => a.status === "late").length;
+    const halfDayCount = monthlyRecords.filter(a => a.status === "half_day").length;
+    const absentCount = monthlyRecords.filter(a => a.status === "absent").length;
+
+    // Fetch policy
+    let policy = await LatePolicy.findOne({ isActive: true });
+    if (!policy) {
+        policy = await LatePolicy.create({});
+    }
+
+    const allowedGraceLimit = policy.monthlyGraceLimit ?? 3;
+    const remainingGrace = Math.max(0, allowedGraceLimit - lateCount);
+
+    // Fetch penalties
+    const penalties = await LatePenalty.find({
+        employeeId,
+        month,
+        year
+    }).populate("attendanceId").sort({ date: -1 });
+
+    const activePenalties = penalties.filter(p => p.status === "Applied" && p.isExceedingGrace);
+    const waivedPenalties = penalties.filter(p => p.status === "Waived");
+    const deductedPenalties = penalties.filter(p => p.isDeductedInPayroll);
+
+    const freeLatesConsumed = Math.min(lateCount, allowedGraceLimit);
+    const exceededCount = Math.max(0, lateCount - allowedGraceLimit);
+    const totalPenaltyAmount = activePenalties.reduce((sum, p) => sum + (p.penaltyAmount || 0), 0);
+    const deductedPenaltyAmount = deductedPenalties.reduce((sum, p) => sum + (p.penaltyAmount || 0), 0);
+    const pendingPenaltyAmount = activePenalties.filter(p => !p.isDeductedInPayroll).reduce((sum, p) => sum + (p.penaltyAmount || 0), 0);
+    const isPolicyConfigured = policy.penaltyType === "monetary_deduction" ? (policy.penaltyAmount > 0) : true;
+    const policyRequiresConfiguration = policy.penaltyType === "monetary_deduction" && (!policy.penaltyAmount || policy.penaltyAmount <= 0);
+
+    return {
+        month,
+        year,
+        totalWorkingDays: monthlyRecords.length,
+        presentCount,
+        lateCount,
+        totalLateArrivals: lateCount,
+        halfDayCount,
+        absentCount,
+        allowedGraceLimit,
+        freeLateLimit: allowedGraceLimit,
+        freeLatesConsumed,
+        remainingGrace,
+        remainingFreeLates: remainingGrace,
+        exceededCount,
+        penaltyCount: activePenalties.length,
+        waivedCount: waivedPenalties.length,
+        deductedCount: deductedPenalties.length,
+        totalPenaltyAmount,
+        deductedPenaltyAmount,
+        pendingPenaltyAmount,
+        penaltyStatus: lateCount > allowedGraceLimit ? "Threshold Exceeded" : "Good Standing",
+        policyType: policy.penaltyType,
+        policyAmount: policy.penaltyAmount,
+        policyConfigured: isPolicyConfigured,
+        policyRequiresConfiguration,
+        policyDescription: policy.description,
+        penalties
+    };
+};
+
+export const getMyLateSummary = async (req, res) => {
+    try {
+        const user = req.user;
+        const employee = await Employee.findOne({ userId: user._id });
+
+        if (!employee) {
+            return res.status(404).json({
+                success: false,
+                message: "Employee profile not found"
+            });
+        }
+
+        const summary = await calculateEmployeeLateSummary(employee._id, req.query.month, req.query.year);
+
+        return res.status(200).json({
+            success: true,
+            summary
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+export const getMyLatePenalties = async (req, res) => {
+    try {
+        const user = req.user;
+        const employee = await Employee.findOne({ userId: user._id });
+        if (!employee) {
+            return res.status(404).json({
+                success: false,
+                message: "Employee profile not found"
+            });
+        }
+
+        const { month, year, status } = req.query;
+        const filter = { employeeId: employee._id };
+        if (month) filter.month = Number(month);
+        if (year) filter.year = Number(year);
+        if (status && status !== "All") {
+            if (status === "Deducted") {
+                filter.isDeductedInPayroll = true;
+            } else if (status === "Exceeded") {
+                filter.isExceedingGrace = true;
+                filter.status = "Applied";
+            } else {
+                filter.status = status;
+            }
+        }
+
+        const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+        const limit = Math.max(1, parseInt(req.query.limit, 10) || 10);
+        const skip = (page - 1) * limit;
+
+        const totalRecords = await LatePenalty.countDocuments(filter);
+        const penalties = await LatePenalty.find(filter)
+            .populate("attendanceId")
+            .populate("payrollId", "month year paymentStatus paymentDate netSalary")
+            .sort({ date: -1 })
+            .skip(skip)
+            .limit(limit)
+            .lean();
+
+        const summary = await calculateEmployeeLateSummary(employee._id, month, year);
+
+        return res.status(200).json({
+            success: true,
+            penalties,
+            summary,
+            pagination: {
+                total: totalRecords,
+                page,
+                limit,
+                totalPages: Math.ceil(totalRecords / limit) || 1
+            }
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+export const getAdminLateTracking = async (req, res) => {
+    try {
+        const now = new Date();
+        const istCurrent = getISTMonthAndYear(now);
+        const month = Number(req.query.month) || istCurrent.month;
+        const year = Number(req.query.year) || istCurrent.year;
+
+        const monthStr = String(month).padStart(2, "0");
+        const lastDayOfMonth = new Date(year, month, 0).getDate();
+        const startOfMonth = new Date(`${year}-${monthStr}-01T00:00:00.000+05:30`);
+        const endOfMonth = new Date(`${year}-${monthStr}-${String(lastDayOfMonth).padStart(2, "0")}T23:59:59.999+05:30`);
+
+        // Fetch policy
+        let policy = await LatePolicy.findOne({ isActive: true });
+        if (!policy) {
+            policy = await LatePolicy.create({});
+        }
+        const allowedGraceLimit = policy.monthlyGraceLimit ?? 3;
+
+        // Fetch all active employees
+        const employees = await Employee.find({ status: { $ne: "Terminated" } })
+            .populate("userId", "name email profileImage")
+            .populate("department", "dep_name")
+            .lean();
+
+        // Fetch all attendance for this month
+        const allMonthlyAttendance = await Attendance.find({
+            date: { $gte: startOfMonth, $lte: endOfMonth }
+        }).lean();
+
+        // Fetch all penalties for this month
+        const allMonthlyPenalties = await LatePenalty.find({
+            month,
+            year
+        }).populate("reviewedBy", "name email").lean();
+
+        const employeeSummaries = employees.map(emp => {
+            const empAttendance = allMonthlyAttendance.filter(a => String(a.employeeId) === String(emp._id));
+            const empPenalties = allMonthlyPenalties.filter(p => String(p.employeeId) === String(emp._id));
+
+            const presentCount = empAttendance.filter(a => a.status === "present").length;
+            const lateCount = empAttendance.filter(a => a.status === "late").length;
+            const halfDayCount = empAttendance.filter(a => a.status === "half_day").length;
+            const absentCount = empAttendance.filter(a => a.status === "absent").length;
+
+            const remainingGrace = Math.max(0, allowedGraceLimit - lateCount);
+            const activePenaltiesCount = empPenalties.filter(p => p.status === "Applied" && p.isExceedingGrace).length;
+
+            return {
+                employee: {
+                    _id: emp._id,
+                    employeeId: emp.employeeId,
+                    name: emp.userId?.name || "Unknown",
+                    email: emp.userId?.email || "Unknown",
+                    department: emp.department?.dep_name || "General",
+                    designation: emp.designation,
+                    profileImage: emp.userId?.profileImage
+                },
+                totalMarkedDays: empAttendance.length,
+                presentCount,
+                lateCount,
+                halfDayCount,
+                absentCount,
+                allowedGraceLimit,
+                remainingGrace,
+                activePenaltiesCount,
+                penalties: empPenalties,
+                penaltyStatus: lateCount > allowedGraceLimit ? "Exceeded Threshold" : "Good Standing"
+            };
+        });
+
+        // Compute organization-wide aggregate metrics
+        const totalEmployeesExceeding = employeeSummaries.filter(e => e.lateCount > allowedGraceLimit).length;
+        const totalPenaltiesGenerated = allMonthlyPenalties.filter(p => p.isExceedingGrace).length;
+        const totalPendingPenaltyAmount = allMonthlyPenalties
+            .filter(p => p.status === "Applied" && p.isExceedingGrace && !p.isDeductedInPayroll)
+            .reduce((sum, p) => sum + (p.penaltyAmount || 0), 0);
+        const totalDeductedPenaltyAmount = allMonthlyPenalties
+            .filter(p => p.isDeductedInPayroll)
+            .reduce((sum, p) => sum + (p.penaltyAmount || 0), 0);
+        const totalWaivedCount = allMonthlyPenalties.filter(p => p.status === "Waived").length;
+
+        return res.status(200).json({
+            success: true,
+            month,
+            year,
+            allowedGraceLimit,
+            policy,
+            stats: {
+                totalEmployees: employees.length,
+                totalEmployeesExceeding,
+                totalPenaltiesGenerated,
+                totalPendingPenaltyAmount,
+                totalDeductedPenaltyAmount,
+                totalWaivedCount
+            },
+            tracking: employeeSummaries
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+export const getAdminLatePenalties = async (req, res) => {
+    try {
+        const { month, year, status, department, search } = req.query;
+        const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+        const limit = Math.max(1, parseInt(req.query.limit, 10) || 10);
+        const skip = (page - 1) * limit;
+
+        const filter = {};
+        if (month) filter.month = Number(month);
+        if (year) filter.year = Number(year);
+        if (status && status !== "All") {
+            if (status === "Deducted") {
+                filter.isDeductedInPayroll = true;
+            } else if (status === "Exceeded") {
+                filter.isExceedingGrace = true;
+                filter.status = "Applied";
+            } else {
+                filter.status = status;
+            }
+        }
+
+        if (search || (department && department !== "All")) {
+            const empFilter = {};
+            if (department && department !== "All") {
+                empFilter.department = department;
+            }
+            if (search) {
+                const searchRegex = new RegExp(search.trim(), "i");
+                const matchingUsers = await User.find({
+                    $or: [{ name: searchRegex }, { email: searchRegex }]
+                }).select("_id").lean();
+                const userIds = matchingUsers.map(u => u._id);
+
+                empFilter.$or = [
+                    { employeeId: searchRegex },
+                    { userId: { $in: userIds } }
+                ];
+            }
+            const matchingEmps = await Employee.find(empFilter).select("_id").lean();
+            filter.employeeId = { $in: matchingEmps.map(e => e._id) };
+        }
+
+        const totalRecords = await LatePenalty.countDocuments(filter);
+        const penalties = await LatePenalty.find(filter)
+            .populate({
+                path: "employeeId",
+                populate: [
+                    { path: "userId", select: "name email profileImage" },
+                    { path: "department", select: "dep_name" }
+                ]
+            })
+            .populate("attendanceId")
+            .populate("reviewedBy", "name email")
+            .populate("payrollId", "month year paymentStatus paymentDate")
+            .sort({ date: -1 })
+            .skip(skip)
+            .limit(limit)
+            .lean();
+
+        const allMatching = await LatePenalty.find(filter).lean();
+        const totalAmount = allMatching.reduce((sum, p) => sum + (p.penaltyAmount || 0), 0);
+        const pendingAmount = allMatching.filter(p => p.status === "Applied" && !p.isDeductedInPayroll).reduce((sum, p) => sum + (p.penaltyAmount || 0), 0);
+        const deductedAmount = allMatching.filter(p => p.isDeductedInPayroll).reduce((sum, p) => sum + (p.penaltyAmount || 0), 0);
+        const waivedCount = allMatching.filter(p => p.status === "Waived").length;
+
+        let policy = await LatePolicy.findOne({ isActive: true });
+        if (!policy) {
+            policy = await LatePolicy.create({});
+        }
+
+        return res.status(200).json({
+            success: true,
+            penalties,
+            policy,
+            stats: {
+                totalCount: totalRecords,
+                totalAmount,
+                pendingAmount,
+                deductedAmount,
+                waivedCount
+            },
+            pagination: {
+                total: totalRecords,
+                page,
+                limit,
+                totalPages: Math.ceil(totalRecords / limit) || 1
+            }
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+export const waivePenalty = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { waiverReason } = req.body;
+
+        if (!waiverReason || !waiverReason.trim()) {
+            return res.status(400).json({
+                success: false,
+                message: "A legitimate waiver reason is required for administrative auditing."
+            });
+        }
+
+        const penalty = await LatePenalty.findById(id);
+        if (!penalty) {
+            return res.status(404).json({
+                success: false,
+                message: "Penalty record not found"
+            });
+        }
+
+        if (penalty.isDeductedInPayroll) {
+            return res.status(400).json({
+                success: false,
+                message: "Cannot waive a penalty that has already been finalized and deducted in payroll."
+            });
+        }
+
+        penalty.status = "Waived";
+        penalty.waiverReason = waiverReason.trim();
+        penalty.reviewedBy = req.user._id;
+        penalty.reviewedAt = new Date();
+        await penalty.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Penalty waived successfully and recorded in audit log.",
+            penalty
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+export const getLatePolicy = async (req, res) => {
+    try {
+        let policy = await LatePolicy.findOne({ isActive: true });
+        if (!policy) {
+            policy = await LatePolicy.create({});
+        }
+        return res.status(200).json({
+            success: true,
+            policy
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+export const updateLatePolicy = async (req, res) => {
+    try {
+        const {
+            workStartTime,
+            graceCheckInTime,
+            monthlyGraceLimit,
+            penaltyType,
+            penaltyAmount,
+            description,
+            isActive
+        } = req.body;
+
+        let policy = await LatePolicy.findOne({ isActive: true });
+        if (!policy) {
+            policy = new LatePolicy({});
+        }
+
+        if (monthlyGraceLimit !== undefined) {
+            const limit = Number(monthlyGraceLimit);
+            if (isNaN(limit) || limit < 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Monthly grace limit must be a non-negative number."
+                });
+            }
+            policy.monthlyGraceLimit = limit;
+        }
+
+        if (penaltyType !== undefined) {
+            const validTypes = ["warning", "leave_deduction", "monetary_deduction", "attendance_deduction"];
+            if (!validTypes.includes(penaltyType)) {
+                return res.status(400).json({
+                    success: false,
+                    message: `Invalid penalty type. Must be one of: ${validTypes.join(", ")}`
+                });
+            }
+            policy.penaltyType = penaltyType;
+        }
+
+        if (penaltyAmount !== undefined) {
+            const amt = Number(penaltyAmount);
+            if (isNaN(amt) || amt < 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Penalty amount must be a non-negative number."
+                });
+            }
+            policy.penaltyAmount = amt;
+        }
+
+        // Strict monetary policy validation: monetary deduction requires a positive amount (> 0)
+        const effectiveType = penaltyType !== undefined ? penaltyType : policy.penaltyType;
+        if (effectiveType === "monetary_deduction") {
+            const effectiveAmount = penaltyAmount !== undefined ? Number(penaltyAmount) : policy.penaltyAmount;
+            if (isNaN(effectiveAmount) || effectiveAmount <= 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "When monetary deduction is selected, a valid positive penalty amount (> ₹0) is required."
+                });
+            }
+        }
+
+        if (workStartTime !== undefined) policy.workStartTime = String(workStartTime).trim();
+        if (graceCheckInTime !== undefined) policy.graceCheckInTime = String(graceCheckInTime).trim();
+        if (isActive !== undefined) policy.isActive = Boolean(isActive);
+        if (description !== undefined) policy.description = String(description).trim();
+
+        await policy.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Attendance late check-in policy updated successfully",
+            policy
         });
     } catch (error) {
         return res.status(500).json({

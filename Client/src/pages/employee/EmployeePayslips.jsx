@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { getMyPayroll, getPayslipDetails } from "../../store/payroll/payrollThunk";
 import { downloadPayslipPDF } from "../../utils/pdfGenerator";
+import Pagination from "../../components/common/Pagination";
 
 const EmployeePayslips = () => {
     const dispatch = useDispatch();
@@ -22,6 +23,10 @@ const EmployeePayslips = () => {
     const [downloadingId, setDownloadingId] = useState(null);
     const [searchTerm, setSearchTerm] = useState("");
     const [toast, setToast] = useState(null);
+
+    // Pagination state
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(5);
 
     const showToast = (message, type = "success") => {
         setToast({ message, type });
@@ -61,12 +66,21 @@ const EmployeePayslips = () => {
         return mName.includes(term) || yearStr.includes(term) || (p.paymentStatus || "").toLowerCase().includes(term);
     });
 
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchTerm]);
+
+    const paginatedPayrolls = filteredPayrolls.slice(
+        (currentPage - 1) * pageSize,
+        currentPage * pageSize
+    );
+
     // Summary calculations
     const totalEarnings = (myPayrolls || []).reduce((acc, curr) => acc + (curr.netSalary || 0), 0);
     const latestPayroll = (myPayrolls && myPayrolls.length > 0) ? myPayrolls[0] : null;
 
     return (
-        <div className="flex-1 min-h-screen bg-gray-50/50 p-4 sm:p-6 pt-20 md:pt-8 md:p-8 overflow-y-auto w-full selection:bg-indigo-600 selection:text-white">
+        <div className="flex-1 min-h-screen bg-gray-50/50 p-4 sm:p-6 md:p-8 overflow-y-auto w-full selection:bg-indigo-600 selection:text-white">
             {/* Toast Notification */}
             {toast && (
                 <div className="fixed bottom-5 right-5 z-50 animate-bounce flex items-center gap-3 bg-gray-900 text-white px-5 py-3.5 rounded-2xl shadow-xl border border-gray-800">
@@ -201,7 +215,7 @@ const EmployeePayslips = () => {
                         </thead>
                         <tbody className="divide-y divide-gray-100">
                             {filteredPayrolls.length > 0 ? (
-                                filteredPayrolls.map((payroll) => {
+                                paginatedPayrolls.map((payroll) => {
                                     const isPaid = payroll.paymentStatus === "Paid";
                                     const isDownloading = downloadingId === payroll._id;
 
@@ -221,8 +235,18 @@ const EmployeePayslips = () => {
                                             <td className="py-4 px-6 text-xs font-mono text-emerald-600">
                                                 +₹{(payroll.allowances || 0).toLocaleString("en-IN")}
                                             </td>
-                                            <td className="py-4 px-6 text-xs font-mono text-rose-600">
-                                                -₹{(payroll.deductions || 0).toLocaleString("en-IN")}
+                                            <td className="py-4 px-6 text-xs font-mono">
+                                                <div className="text-rose-600 font-bold">-₹{(payroll.deductions || 0).toLocaleString("en-IN")}</div>
+                                                {payroll.lateDeductions > 0 && (
+                                                    <span className="inline-block mt-0.5 text-[9px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                                                        Late Pen: -₹{payroll.lateDeductions.toLocaleString("en-IN")}
+                                                    </span>
+                                                )}
+                                                {payroll.excessLeaveDeductions > 0 && (
+                                                    <span className="inline-block mt-0.5 ml-1 text-[9px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded">
+                                                        Excess Leave: -₹{payroll.excessLeaveDeductions.toLocaleString("en-IN")}
+                                                    </span>
+                                                )}
                                             </td>
                                             <td className="py-4 px-6">
                                                 <span className="text-sm font-mono font-bold text-gray-900">
@@ -283,6 +307,16 @@ const EmployeePayslips = () => {
                         </tbody>
                     </table>
                 </div>
+
+                {/* Integrated Pagination Component */}
+                <Pagination
+                    currentPage={currentPage}
+                    totalRecords={filteredPayrolls.length}
+                    pageSize={pageSize}
+                    onPageChange={(page) => setCurrentPage(page)}
+                    onPageSizeChange={(newSize) => setPageSize(newSize)}
+                    pageSizeOptions={[5, 10, 20]}
+                />
             </div>
         </div>
     );

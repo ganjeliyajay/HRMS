@@ -17,6 +17,7 @@
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",
     "lucide-react": "^1.21.0",
+    "motion": "^13.4.2",
     "postcss": "^8.5.15",
     "react": "^19.1.0",
     "react-data-table-component": "^8.4.0",

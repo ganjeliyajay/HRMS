@@ -20,7 +20,11 @@ import {
   Square,
   Award,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  ShieldCheck,
+  ShieldAlert,
+  Info,
+  CalendarRange
 } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
@@ -127,12 +131,38 @@ const EmployeeSummry = () => {
     }
   };
 
-  // Dynamic personal statistics
+  // Authoritative Leave Metrics (Full Year & Month-Wise)
+  const leaveBalance = employeeStats?.leaveBalance || {};
+  const annualTotal = leaveBalance.annual?.total ?? leaveBalance.total ?? 0;
+  const annualUsed = leaveBalance.annual?.used ?? leaveBalance.used ?? 0;
+  const annualRemaining = leaveBalance.annual?.remaining ?? leaveBalance.remaining ?? 0;
+  const annualPending = leaveBalance.annual?.pending ?? leaveBalance.pending ?? 0;
+  const annualPendingDays = leaveBalance.annual?.pendingDays ?? leaveBalance.pendingDays ?? 0;
+
+  const monthlyLeave = leaveBalance.monthly || {};
+  const currentMonthName = monthlyLeave.monthName || new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' });
+  const monthlyEntitlement = monthlyLeave.monthlyEntitlement ?? Number((annualTotal / 12).toFixed(1));
+  const monthlyUsed = monthlyLeave.used ?? 0;
+  const monthlyRemaining = monthlyLeave.remaining ?? Math.max(0, Number((monthlyEntitlement - monthlyUsed).toFixed(1)));
+  const monthlyPending = monthlyLeave.pending ?? 0;
+  const monthlyPendingDays = monthlyLeave.pendingDays ?? 0;
+  const isMonthExhausted = monthlyLeave.isExhausted ?? (monthlyUsed >= monthlyEntitlement);
+
+  // Authoritative Late Check-in & Attendance Health
+  const lateSummary = employeeStats?.lateSummary || {};
+  const lateCountThisMonth = lateSummary.lateCount ?? 0;
+  const allowedGraceLimit = lateSummary.allowedGraceLimit ?? 3;
+  const remainingGrace = lateSummary.remainingGrace ?? Math.max(0, allowedGraceLimit - lateCountThisMonth);
+  const penaltyStatus = lateSummary.penaltyStatus || (lateCountThisMonth > allowedGraceLimit ? "Threshold Exceeded" : "Good Standing");
+  const penaltyCount = lateSummary.penaltyCount ?? 0;
+  const policyType = lateSummary.policyType || "warning";
+
+  // Dynamic personal statistics cards
   const summaryCards = [
     {
-      title: 'Leave Balance',
-      value: `${employeeStats?.leaveBalance?.remaining ?? 24} / ${employeeStats?.leaveBalance?.total ?? 24} Days`,
-      subtitle: `${employeeStats?.leaveBalance?.used ?? 0} Used • ${employeeStats?.leaveBalance?.pending ?? 0} Pending`,
+      title: 'Annual Leave Quota',
+      value: `${annualRemaining} / ${annualTotal} Days`,
+      subtitle: `${annualUsed} Used • ${annualPending} Pending`,
       icon: CalendarDays,
       color: 'bg-indigo-600',
       lightBg: 'bg-indigo-50',
@@ -140,30 +170,34 @@ const EmployeeSummry = () => {
       badgeColor: 'bg-indigo-50 text-indigo-700 border-indigo-100',
     },
     {
+      title: 'Current Month Leave',
+      value: `${monthlyRemaining} / ${monthlyEntitlement} Days`,
+      subtitle: `${monthlyUsed}d Used • ${currentMonthName}`,
+      icon: CalendarCheck,
+      color: 'bg-blue-600',
+      lightBg: 'bg-blue-50',
+      textColor: 'text-blue-600',
+      badgeColor: isMonthExhausted
+        ? 'bg-amber-50 text-amber-700 border-amber-200'
+        : 'bg-blue-50 text-blue-700 border-blue-100',
+    },
+    {
+      title: 'Late Check-in Grace',
+      value: `${remainingGrace} / ${allowedGraceLimit} Left`,
+      subtitle: `${lateCountThisMonth} Late Arrivals (${currentMonthName})`,
+      icon: lateCountThisMonth > allowedGraceLimit ? ShieldAlert : ShieldCheck,
+      color: lateCountThisMonth > allowedGraceLimit ? 'bg-amber-500' : 'bg-emerald-600',
+      lightBg: lateCountThisMonth > allowedGraceLimit ? 'bg-amber-50' : 'bg-emerald-50',
+      textColor: lateCountThisMonth > allowedGraceLimit ? 'text-amber-600' : 'text-emerald-600',
+      badgeColor: lateCountThisMonth > allowedGraceLimit
+        ? 'bg-amber-50 text-amber-700 border-amber-100'
+        : 'bg-emerald-50 text-emerald-700 border-emerald-100',
+    },
+    {
       title: 'Logged Time (This Month)',
       value: `${employeeStats?.loggedHoursThisMonth ?? 0} Hrs`,
       subtitle: 'Recorded Work Hours',
       icon: Clock,
-      color: 'bg-emerald-600',
-      lightBg: 'bg-emerald-50',
-      textColor: 'text-emerald-600',
-      badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-100',
-    },
-    {
-      title: 'Pending Requests',
-      value: `${employeeStats?.leaveBalance?.pending ?? 0} Leaves`,
-      subtitle: 'Awaiting HR Decision',
-      icon: ListTodo,
-      color: 'bg-amber-500',
-      lightBg: 'bg-amber-50',
-      textColor: 'text-amber-600',
-      badgeColor: 'bg-amber-50 text-amber-700 border-amber-100',
-    },
-    {
-      title: 'Next Estimated Paycheck',
-      value: `₹${(employeeStats?.estimatedPaycheck ?? 0).toLocaleString('en-IN')}`,
-      subtitle: 'Net Take-Home',
-      icon: Wallet,
       color: 'bg-purple-600',
       lightBg: 'bg-purple-50',
       textColor: 'text-purple-600',
@@ -195,7 +229,7 @@ const EmployeeSummry = () => {
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 tracking-tight">My Workspace</h1>
           <p className="text-sm text-gray-500 font-medium mt-1 leading-relaxed">
-            Welcome back, {user?.name || 'Employee'}. Here is your work overview for today.
+            Welcome back, {user?.name || 'Employee'}. Here is your full leave, attendance and work overview for today.
           </p>
         </div>
 
@@ -217,7 +251,7 @@ const EmployeeSummry = () => {
               className="relative p-2 text-gray-500 hover:text-gray-900 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors shadow-xs group"
             >
               <Bell size={18} />
-              {(employeeStats?.leaveBalance?.pending ?? 0) > 0 && (
+              {(annualPending > 0) && (
                 <span className="absolute top-1 right-1 w-2 h-2 bg-indigo-500 rounded-full border border-white animate-pulse" />
               )}
             </button>
@@ -270,6 +304,176 @@ const EmployeeSummry = () => {
             </div>
           );
         })}
+      </section>
+
+      {/* FULL-YEAR LEAVE MANAGEMENT & LATE ATTENDANCE HEALTH (Row 2) */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-6">
+        
+        {/* Full-Year & Month-wise Leave Summary Card */}
+        <div className="bg-white border border-gray-200/80 rounded-2xl p-6 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between pb-4 border-b border-gray-100">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl border border-indigo-100">
+                  <CalendarRange size={18} />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900">Leave Balance & Entitlements</h3>
+                  <p className="text-xs text-gray-400 font-medium">Full-year quota & {currentMonthName} usage</p>
+                </div>
+              </div>
+              <button
+                onClick={() => navigate('/employee-dashboard/leaves')}
+                className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition-colors"
+              >
+                Apply / View Details
+              </button>
+            </div>
+
+            {/* Annual vs Monthly Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-5">
+              
+              {/* Annual Sub-Card */}
+              <div className="p-4 bg-gray-50/70 border border-gray-200/70 rounded-xl space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Annual Leave</span>
+                  <span className="text-xs font-extrabold text-indigo-600 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-md">
+                    Full Year
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
+                  <div>
+                    <span className="text-gray-400 text-[10px] block font-medium">Total Quota</span>
+                    <span className="font-bold text-gray-800 text-sm">{annualTotal} Days</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-400 text-[10px] block font-medium">Approved Used</span>
+                    <span className="font-bold text-blue-600 text-sm">{annualUsed} Days</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-400 text-[10px] block font-medium">Pending Requests</span>
+                    <span className="font-bold text-amber-600 text-sm">{annualPending} ({annualPendingDays}d)</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-400 text-[10px] block font-medium">Remaining Annual</span>
+                    <span className="font-bold text-emerald-600 text-sm">{annualRemaining} Days</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Monthly Sub-Card */}
+              <div className="p-4 bg-blue-50/30 border border-blue-100/70 rounded-xl space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-blue-900 uppercase tracking-wider">Current Month</span>
+                  <span className="text-xs font-bold text-blue-700 bg-white border border-blue-200 px-2 py-0.5 rounded-md">
+                    {currentMonthName}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
+                  <div>
+                    <span className="text-gray-400 text-[10px] block font-medium">Month Entitlement</span>
+                    <span className="font-bold text-gray-800 text-sm">{monthlyEntitlement} Days</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-400 text-[10px] block font-medium">Month Leaves Used</span>
+                    <span className="font-bold text-blue-600 text-sm">{monthlyUsed} Days</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-400 text-[10px] block font-medium">Month Pending</span>
+                    <span className="font-bold text-amber-600 text-sm">{monthlyPending} ({monthlyPendingDays}d)</span>
+                  </div>
+                  <div>
+                    <span className="text-gray-400 text-[10px] block font-medium">Month Remaining</span>
+                    <span className={`font-bold text-sm ${isMonthExhausted ? 'text-amber-600' : 'text-emerald-600'}`}>
+                      {monthlyRemaining} Days
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Policy Clarification / Exhaustion Notification */}
+            <div className="mt-4 p-3 bg-gray-50 border border-gray-150 rounded-xl flex items-start gap-2.5">
+              <Info size={16} className="text-indigo-600 flex-shrink-0 mt-0.5" />
+              <div className="text-[11px] text-gray-600 leading-relaxed">
+                {isMonthExhausted ? (
+                  <span className="text-amber-800 font-semibold">
+                    Monthly guide allocation of {monthlyEntitlement} days reached for {currentMonthName}. Annual leave quota is shared across the year without restrictive forfeiture.
+                  </span>
+                ) : (
+                  <span>
+                    Annual leave balance is shared throughout the year. Monthly allocation ({monthlyEntitlement}d/mo) serves as an accrual guide; approved leaves deduct solely from your annual quota.
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Monthly Late Check-in & Attendance Health Card */}
+        <div className="bg-white border border-gray-200/80 rounded-2xl p-6 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between pb-4 border-b border-gray-100">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl border border-emerald-100">
+                  <Clock size={18} />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900">Attendance & Punctuality System</h3>
+                  <p className="text-xs text-gray-400 font-medium">Late check-in grace policy for {currentMonthName}</p>
+                </div>
+              </div>
+              <span className={`text-xs font-bold px-3 py-1 rounded-full border ${
+                lateCountThisMonth > allowedGraceLimit
+                  ? 'bg-amber-50 text-amber-700 border-amber-200'
+                  : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              }`}>
+                {penaltyStatus}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-5">
+              <div className="p-3 bg-gray-50 border border-gray-200/70 rounded-xl text-center">
+                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Late Arrivals</span>
+                <span className="text-xl font-extrabold text-gray-900 block mt-1">{lateCountThisMonth}</span>
+                <span className="text-[10px] text-gray-400 font-medium">this month</span>
+              </div>
+              <div className="p-3 bg-gray-50 border border-gray-200/70 rounded-xl text-center">
+                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Grace Allowed</span>
+                <span className="text-xl font-extrabold text-blue-600 block mt-1">{allowedGraceLimit}</span>
+                <span className="text-[10px] text-gray-400 font-medium">incidents / mo</span>
+              </div>
+              <div className="p-3 bg-gray-50 border border-gray-200/70 rounded-xl text-center">
+                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Remaining Grace</span>
+                <span className="text-xl font-extrabold text-emerald-600 block mt-1">{remainingGrace}</span>
+                <span className="text-[10px] text-gray-400 font-medium">allowance left</span>
+              </div>
+              <div className="p-3 bg-gray-50 border border-gray-200/70 rounded-xl text-center">
+                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Penalty Status</span>
+                <span className="text-xl font-extrabold text-gray-900 block mt-1">{penaltyCount}</span>
+                <span className="text-[10px] text-gray-400 font-medium">{policyType === 'warning' ? 'advisory' : 'deduction'}</span>
+              </div>
+            </div>
+
+            <div className="mt-4 p-3 bg-emerald-50/50 border border-emerald-100 rounded-xl flex items-start gap-2.5">
+              <ShieldCheck size={16} className="text-emerald-600 flex-shrink-0 mt-0.5" />
+              <div className="text-[11px] text-emerald-800 leading-relaxed">
+                <strong>Configured Policy:</strong> Up to {allowedGraceLimit} late check-ins per month are permitted without penalty. Subsequent late arrivals register an informational warning for HR review. No unauthorized salary or leave deductions are executed.
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-gray-100 flex items-center justify-between text-xs">
+            <span className="text-gray-400 font-medium">Official start: 09:00 AM • Grace up to: 11:00 AM</span>
+            <button
+              onClick={() => navigate('/employee-dashboard/attendance')}
+              className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition-colors"
+            >
+              View Full Shift Log
+            </button>
+          </div>
+        </div>
+
       </section>
 
       {/* SECOND ROW (Leave Applications & Clock-In Widget / Actions) */}
@@ -494,13 +698,12 @@ const EmployeeSummry = () => {
               <p className="text-xs text-gray-400 py-4 text-center">No upcoming holidays scheduled.</p>
             ) : (
               holidays.map((h) => {
-                const hDate = new Date(h.date);
-                const month = hDate.toLocaleString('default', { month: 'short' }).toUpperCase();
-                const dayNum = String(hDate.getDate()).padStart(2, '0');
-                const diffDays = Math.ceil((hDate - new Date()) / (1000 * 60 * 60 * 24));
+                const month = h.month || (h.date ? new Date(h.date).toLocaleString('default', { month: 'short' }).toUpperCase() : 'CAL');
+                const dayNum = h.dayNum || (h.date ? String(new Date(h.date).getDate()).padStart(2, '0') : '--');
+                const daysRemaining = h.daysRemaining || 'Upcoming';
                 return (
                   <div
-                    key={h._id}
+                    key={h._id || h.id}
                     className="flex items-center gap-3.5 p-2.5 bg-gray-50 border border-gray-200/80 rounded-xl hover:border-gray-300 hover:bg-gray-100/40 transition-all duration-300 cursor-default"
                   >
                     <div className="flex flex-col items-center justify-center w-11 h-12 bg-indigo-50 border border-indigo-100 text-indigo-600 rounded-xl select-none shrink-0">
@@ -511,7 +714,7 @@ const EmployeeSummry = () => {
                     <div className="flex-1 min-w-0">
                       <h4 className="text-xs font-bold text-gray-800 truncate leading-tight">{h.name}</h4>
                       <span className="text-[9px] font-semibold text-gray-400 uppercase tracking-wide block mt-1">
-                        {diffDays <= 0 ? 'Today' : `${diffDays} days remaining`}
+                        {daysRemaining}
                       </span>
                     </div>
                   </div>

@@ -1,5 +1,6 @@
 import Holiday from "../models/Holiday.js";
 import mongoose from "mongoose";
+import { normalizeToISTMidnight, getISTStartOfDay, getISTEndOfDay, parseBooleanStrict } from "../utils/timeZone.js";
 
 export const getHolidays = async (req, res) => {
     try {
@@ -8,6 +9,7 @@ export const getHolidays = async (req, res) => {
 
         return res.status(200).json({
             success: true,
+
             holidays
         });
     } catch (error) {
@@ -29,23 +31,22 @@ export const createHoliday = async (req, res) => {
             });
         }
 
-        const parsedDate = new Date(date);
-        if (isNaN(parsedDate.getTime())) {
+        const normalizedDate = normalizeToISTMidnight(date);
+        if (!normalizedDate || isNaN(normalizedDate.getTime())) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid holiday date"
             });
         }
 
-        // Duplicate check (same name or same date)
-        const startOfDay = new Date(parsedDate);
-        startOfDay.setHours(0, 0, 0, 0);
-        const endOfDay = new Date(parsedDate);
-        endOfDay.setHours(23, 59, 59, 999);
+        // Duplicate check (same name or same date in IST)
+        const startOfDay = getISTStartOfDay(normalizedDate);
+        const endOfDay = getISTEndOfDay(normalizedDate);
+        const escapedName = name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
         const existingHoliday = await Holiday.findOne({
             $or: [
-                { name: { $regex: new RegExp(`^${name.trim()}$`, "i") } },
+                { name: { $regex: new RegExp(`^${escapedName}$`, "i") } },
                 { date: { $gte: startOfDay, $lte: endOfDay } }
             ]
         });
@@ -61,9 +62,9 @@ export const createHoliday = async (req, res) => {
 
         const holiday = await Holiday.create({
             name: name.trim(),
-            date: parsedDate,
+            date: normalizedDate,
             description: description.trim(),
-            isOptional: Boolean(isOptional)
+            isOptional: parseBooleanStrict(isOptional, false)
         });
 
         return res.status(201).json({
@@ -107,9 +108,10 @@ export const updateHoliday = async (req, res) => {
                 });
             }
             // Duplicate check against other holidays
+            const escapedName = name.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
             const existingName = await Holiday.findOne({
                 _id: { $ne: id },
-                name: { $regex: new RegExp(`^${name.trim()}$`, "i") }
+                name: { $regex: new RegExp(`^${escapedName}$`, "i") }
             });
             if (existingName) {
                 return res.status(409).json({
@@ -121,18 +123,16 @@ export const updateHoliday = async (req, res) => {
         }
 
         if (date !== undefined) {
-            const parsedDate = new Date(date);
-            if (isNaN(parsedDate.getTime())) {
+            const normalizedDate = normalizeToISTMidnight(date);
+            if (!normalizedDate || isNaN(normalizedDate.getTime())) {
                 return res.status(400).json({
                     success: false,
                     message: "Invalid holiday date"
                 });
             }
 
-            const startOfDay = new Date(parsedDate);
-            startOfDay.setHours(0, 0, 0, 0);
-            const endOfDay = new Date(parsedDate);
-            endOfDay.setHours(23, 59, 59, 999);
+            const startOfDay = getISTStartOfDay(normalizedDate);
+            const endOfDay = getISTEndOfDay(normalizedDate);
 
             const existingDate = await Holiday.findOne({
                 _id: { $ne: id },
@@ -144,7 +144,7 @@ export const updateHoliday = async (req, res) => {
                     message: "Another holiday is already scheduled on this date"
                 });
             }
-            holiday.date = parsedDate;
+            holiday.date = normalizedDate;
         }
 
         if (description !== undefined) {
@@ -152,7 +152,7 @@ export const updateHoliday = async (req, res) => {
         }
 
         if (isOptional !== undefined) {
-            holiday.isOptional = Boolean(isOptional);
+            holiday.isOptional = parseBooleanStrict(isOptional, false);
         }
 
         await holiday.save();

@@ -12,13 +12,18 @@ import {
     Square,
 } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
-import { checkIn, checkOut, getMyAttendance } from '../../store/attendance/attendanceThunk';
+import { checkIn, checkOut, getMyAttendance, getMyLateSummary } from '../../store/attendance/AttendanceThunk';
+import Pagination from '../../components/common/Pagination';
 
 const EmployeeAttendance = () => {
 
-    const { myAttendance, att_loading } = useSelector(state => state.attendance)
-    const dispatch = useDispatch()
-    const [currentTime, setCurrentTime] = useState(new Date())
+    const { myAttendance, att_loading, myLateSummary } = useSelector(state => state.attendance);
+    const dispatch = useDispatch();
+    const [currentTime, setCurrentTime] = useState(new Date());
+
+    // Pagination state
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(10);
 
     const today = new Date().toDateString();
 
@@ -27,8 +32,9 @@ const EmployeeAttendance = () => {
     });
 
     useEffect(() => {
-        dispatch(getMyAttendance()).unwrap()
-    }, [dispatch])
+        dispatch(getMyAttendance());
+        dispatch(getMyLateSummary());
+    }, [dispatch]);
 
     useEffect(() => {
         const timer = setInterval(() => {
@@ -160,9 +166,14 @@ const EmployeeAttendance = () => {
     }
 
     const currentStatusConfig = getStatusConfig(todayStatus || 'Absent');
-    const StatusIcon = currentStatusConfig.icon
+    const StatusIcon = currentStatusConfig.icon;
+    const paginatedAttendance = (myAttendance || []).slice(
+        (currentPage - 1) * pageSize,
+        currentPage * pageSize
+    );
+
     return (
-        <div className="flex-1 min-h-screen bg-gray-50/50 p-4 sm:p-6 pt-20 md:pt-8 md:p-8 overflow-y-auto w-full selection:bg-indigo-600 selection:text-white">
+        <div className="flex-1 min-h-screen bg-gray-50/50 p-4 sm:p-6 md:p-8 overflow-y-auto w-full selection:bg-indigo-600 selection:text-white">
             {/* Top Page Header */}
             <header className="flex flex-col md:flex-row md:items-center md:justify-between pb-6 border-b border-gray-200/80 gap-4 mb-6">
                 <div>
@@ -252,33 +263,59 @@ const EmployeeAttendance = () => {
                     </div>
                 </div>
 
-                {/* Shift Policy / Companion Info Card */}
+                {/* Shift Policy & Late Punctuality Companion Card */}
                 <div className="bg-white border border-gray-200/80 rounded-2xl p-6 shadow-xs flex flex-col justify-between">
                     <div>
-                        <h3 className="text-sm font-bold text-gray-900 pb-3 border-b border-gray-100 flex items-center gap-2">
-                            <Clock size={16} className="text-indigo-600" />
-                            <span>Workday Guidelines</span>
-                        </h3>
-                        <ul className="text-xs font-semibold text-gray-500 space-y-3 pt-4">
+                        <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+                            <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                                <Clock size={16} className="text-indigo-600" />
+                                <span>Punctuality & Grace Status</span>
+                            </h3>
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                (myLateSummary?.lateCount ?? 0) > (myLateSummary?.allowedGraceLimit ?? 3)
+                                    ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            }`}>
+                                {myLateSummary?.penaltyStatus || 'Good Standing'}
+                            </span>
+                        </div>
+
+                        {/* Late Stats Grid */}
+                        <div className="grid grid-cols-3 gap-2 py-3">
+                            <div className="p-2.5 bg-gray-50 rounded-xl text-center border border-gray-150">
+                                <span className="text-[9px] font-bold text-gray-400 uppercase tracking-wider block">Late Count</span>
+                                <span className="text-lg font-extrabold text-gray-900 block mt-0.5">{myLateSummary?.lateCount ?? 0}</span>
+                            </div>
+                            <div className="p-2.5 bg-gray-50 rounded-xl text-center border border-gray-150">
+                                <span className="text-[9px] font-bold text-gray-400 uppercase tracking-wider block">Grace Limit</span>
+                                <span className="text-lg font-extrabold text-blue-600 block mt-0.5">{myLateSummary?.allowedGraceLimit ?? 3}</span>
+                            </div>
+                            <div className="p-2.5 bg-gray-50 rounded-xl text-center border border-gray-150">
+                                <span className="text-[9px] font-bold text-gray-400 uppercase tracking-wider block">Grace Left</span>
+                                <span className="text-lg font-extrabold text-emerald-600 block mt-0.5">{myLateSummary?.remainingGrace ?? 3}</span>
+                            </div>
+                        </div>
+
+                        <ul className="text-xs font-semibold text-gray-500 space-y-2 pt-2">
                             <li className="flex items-start gap-2">
                                 <span className="text-emerald-500 mt-0.5">•</span>
                                 <span>Standard full shift target is <strong>9.00 working hours</strong>.</span>
                             </li>
                             <li className="flex items-start gap-2">
                                 <span className="text-amber-500 mt-0.5">•</span>
-                                <span>Check-ins completed after <strong>09:00 AM</strong> will automatically register status as <span className="text-amber-700 font-bold">Late</span>.</span>
+                                <span>Up to <strong>{myLateSummary?.allowedGraceLimit ?? 3} late check-ins</strong> are permitted monthly under grace policy.</span>
                             </li>
                             <li className="flex items-start gap-2">
                                 <span className="text-indigo-500 mt-0.5">•</span>
-                                <span>Always execute **Check Out** before departure to log shift durations correctly.</span>
+                                <span>Subsequent late check-ins issue an <strong>informational warning</strong> without automatic monetary deductions.</span>
                             </li>
                         </ul>
                     </div>
 
-                    <div className="mt-6 p-3 bg-indigo-50/50 border border-indigo-100 rounded-xl flex items-start gap-2.5">
+                    <div className="mt-4 p-3 bg-indigo-50/50 border border-indigo-100 rounded-xl flex items-start gap-2.5">
                         <AlertCircle size={16} className="text-indigo-600 flex-shrink-0 mt-0.5" />
                         <span className="text-[10px] text-indigo-700 font-bold leading-normal">
-                            Forgot to check out? Reach out to your HR supervisor to request manual timesheet adjustments.
+                            Always execute Check Out before departing to log your shift accurately.
                         </span>
                     </div>
                 </div>
@@ -309,7 +346,7 @@ const EmployeeAttendance = () => {
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100/80">
-                            {myAttendance.length > 0 ? (myAttendance.map((record, index) => {
+                            {myAttendance.length > 0 ? (paginatedAttendance.map((record, index) => {
                                 const statusConfig = getStatusConfig(record.status);
                                 const StatusIcon = statusConfig.icon;
 
@@ -343,6 +380,16 @@ const EmployeeAttendance = () => {
                         </tbody>
                     </table>
                 </div>
+
+                {/* Integrated Pagination Component */}
+                <Pagination
+                    currentPage={currentPage}
+                    totalRecords={(myAttendance || []).length}
+                    pageSize={pageSize}
+                    onPageChange={(page) => setCurrentPage(page)}
+                    onPageSizeChange={(newSize) => setPageSize(newSize)}
+                    pageSizeOptions={[5, 10, 20]}
+                />
             </div>
             
         </div >

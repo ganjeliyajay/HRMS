@@ -20,6 +20,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { getDepartment } from '../../../store/department/DepartmentThunk';
 import { deleteEmployee, getEmployees } from '../../../store/employees/EmployeesThunk';
 import DeleteModal from '../../../components/common/DeleteModal';
+import Pagination from '../../../components/common/Pagination';
 
 const EmployeesList = () => {
     const navigate = useNavigate();
@@ -52,6 +53,10 @@ const EmployeesList = () => {
     const [filterDept, setFilterDept] = useState('All');
     const [filterStatus, setFilterStatus] = useState('All');
 
+    // Pagination state
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(10);
+
     // Detail Modal & Delete States
     const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [employeeToDelete, setEmployeeToDelete] = useState(null);
@@ -69,6 +74,12 @@ const EmployeesList = () => {
 
         return matchesSearch && matchesDept && matchesStatus;
     });
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [searchQuery, filterDept, filterStatus]);
+
+    const paginatedEmployees = filteredEmployees.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
     // Calculate high-level stats
     const totalCount = employees.length;
@@ -97,7 +108,7 @@ const EmployeesList = () => {
     }
 
     return (
-        <div className="flex-1 min-h-screen bg-gray-50/50 p-4 sm:p-6 pt-20 md:pt-8 md:p-8 overflow-y-auto selection:bg-blue-600 selection:text-white w-full">
+        <div className="flex-1 min-h-screen bg-gray-50/50 p-4 sm:p-6 md:p-8 overflow-y-auto selection:bg-blue-600 selection:text-white w-full">
 
             {/* ========================================== */}
             {/* TOAST FEEDBACK */}
@@ -136,9 +147,7 @@ const EmployeesList = () => {
                 </div>
             </header>
 
-            {/* ========================================================================= */}
-            {/* METRIC OVERVIEW CARDS */}
-            {/* ========================================================================= */}
+
             <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-6">
                 {/* Stat 1 */}
                 <div className="bg-white border border-gray-200/80 rounded-2xl p-5 shadow-xs flex items-center justify-between hover:shadow-md hover:scale-[1.01] transition-all duration-300 cursor-default group">
@@ -185,9 +194,6 @@ const EmployeesList = () => {
                 </div>
             </section>
 
-            {/* ========================================================================= */}
-            {/* ADVANCED FILTER & SEARCH BAR */}
-            {/* ========================================================================= */}
             <section className="pt-6">
                 <div className="bg-white border border-gray-200/80 rounded-2xl p-4.5 shadow-xs flex flex-col md:flex-row gap-4 items-center justify-between">
 
@@ -256,9 +262,6 @@ const EmployeesList = () => {
                 </div>
             </section>
 
-            {/* ========================================================================= */}
-            {/* EMPLOYEES DATA DISPLAY */}
-            {/* ========================================================================= */}
             <section className="pt-6">
 
                 {/* MODE A: TABLE LIST MODE */}
@@ -273,13 +276,12 @@ const EmployeesList = () => {
                                         <th className="py-4 px-6">Department</th>
                                         <th className="py-4 px-6">Role/Designation</th>
                                         <th className="py-4 px-6">Date of Joining</th>
-                                        {/* <th className="py-4 px-6 text-center">Status</th> */}
                                         <th className="py-4 px-6 text-right w-36">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-150/60">
                                     {filteredEmployees.length > 0 ? (
-                                        filteredEmployees.map((emp) => (
+                                        paginatedEmployees.map((emp) => (
                                             <tr
                                                 key={emp._id}
                                                 className="hover:bg-gray-50/30 transition-all duration-200 cursor-pointer"
@@ -291,17 +293,37 @@ const EmployeesList = () => {
                                                 </td>
                                                 <td className="py-3.5 px-6">
                                                     <div className="flex items-center gap-3">
-                                                        <img
-                                                            src={
-                                                                emp.userId?.profileImage
-                                                                    ? `${IMAGE_URL}/${emp.userId.profileImage}`
-                                                                    : "/default-avatar.png"
-                                                            } alt={emp.userId.name}
-                                                            className="w-10 h-10 rounded-full object-cover border border-gray-250 flex-shrink-0"
-                                                        />
+                                                        {emp.userId?.profileImage ? (
+                                                            <img
+                                                                src={`${IMAGE_URL}/${emp.userId.profileImage}`}
+                                                                alt={emp.userId?.name || "Employee"}
+                                                                onError={(e) => {
+                                                                    const name = emp.userId?.name?.trim();
+                                                                    const initial = name ? name.charAt(0).toUpperCase() : "E";
+
+                                                                    const avatar = document.createElement("div");
+                                                                    avatar.className =
+                                                                        "w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm border border-gray-200 flex-shrink-0";
+                                                                    avatar.textContent = initial;
+
+                                                                    e.currentTarget.replaceWith(avatar);
+                                                                }}
+                                                                className="w-10 h-10 rounded-full object-cover border border-gray-250 flex-shrink-0"
+                                                            />
+                                                        ) : (
+                                                            <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm border border-gray-200 flex-shrink-0">
+                                                                {emp.userId?.name?.trim()?.charAt(0)?.toUpperCase() || "E"}
+                                                            </div>
+                                                        )}
+
                                                         <div className="flex flex-col min-w-0">
-                                                            <span className="text-sm font-bold text-gray-900 leading-snug">{emp.userId.name}</span>
-                                                            <span className="text-[11px] text-gray-400 truncate font-semibold leading-none mt-1">{emp.userId.email}</span>
+                                                            <span className="text-sm font-bold text-gray-900 leading-snug">
+                                                                {emp.userId?.name || "Unknown Employee"}
+                                                            </span>
+
+                                                            <span className="text-[11px] text-gray-400 truncate font-semibold leading-none mt-1">
+                                                                {emp.userId?.email || ""}
+                                                            </span>
                                                         </div>
                                                     </div>
                                                 </td>
@@ -317,16 +339,10 @@ const EmployeesList = () => {
                                                     <span className="text-sm font-bold text-gray-800">{emp.userId.role}</span>
                                                 </td>
                                                 <td className="py-3.5 px-6 text-sm text-gray-500 font-semibold">
-                                                    {new Date(emp.createAt).toLocaleDateString('en-GB')}
+                                                    {emp.createdAt
+                                                        ? new Date(emp.createdAt).toLocaleDateString("en-GB")
+                                                        : "N/A"}
                                                 </td>
-                                                {/* <td className="py-3.5 px-6 text-center">
-                                                    <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${emp.status === 'Active'
-                                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
-                                                        : 'bg-amber-50 text-amber-700 border-amber-100'
-                                                        }`}>
-                                                        {emp.status}
-                                                    </span>
-                                                </td> */}
                                                 <td className="py-3.5 px-6 text-right" onClick={(e) => e.stopPropagation()}>
                                                     <div className="flex items-center justify-end gap-1.5">
                                                         <button
@@ -368,97 +384,119 @@ const EmployeesList = () => {
                                 </tbody>
                             </table>
                         </div>
+
+                        {/* Pagination for Table View */}
+                        <Pagination
+                            currentPage={currentPage}
+                            totalRecords={filteredEmployees.length}
+                            pageSize={pageSize}
+                            onPageChange={(page) => setCurrentPage(page)}
+                            onPageSizeChange={(newSize) => setPageSize(newSize)}
+                        />
                     </div>
                 ) : (
 
                     // MODE B: CARD GRID VIEW
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {filteredEmployees.length > 0 ? (
-                            filteredEmployees.map((emp) => (
-                                <div
-                                    key={emp._id}
-                                    className="bg-white border border-gray-200/80 rounded-2xl p-5 shadow-xs hover:shadow-md hover:scale-[1.01] transition-all duration-300 cursor-pointer flex flex-col justify-between group"
-                                >
-                                    <div>
-                                        {/* Card Header Profile */}
-                                        <div className="flex items-start justify-between gap-4">
-                                            <div className="flex items-center gap-3">
-                                                <img
-                                                    src={
-                                                        emp.userId?.profileImage
-                                                            ? `${IMAGE_URL}/${emp.userId.profileImage}`
-                                                            : "/default-avatar.png"
-                                                    }
-                                                    alt={emp.userId.name}
-                                                    className="w-12 h-12 rounded-full object-cover border border-gray-200"
-                                                />
-                                                <div className="flex flex-col">
-                                                    <span className="text-base font-bold text-gray-900 group-hover:text-blue-600 transition-colors leading-tight">
-                                                        {emp.userId.name}
-                                                    </span>
-                                                    <span className="text-[10px] font-bold text-gray-400 font-mono mt-1">
-                                                        {emp.employeeId}
-                                                    </span>
+                    <div className="space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                            {filteredEmployees.length > 0 ? (
+                                paginatedEmployees.map((emp) => (
+                                    <div
+                                        key={emp._id}
+                                        className="bg-white border border-gray-200/80 rounded-2xl p-5 shadow-xs hover:shadow-md hover:scale-[1.01] transition-all duration-300 cursor-pointer flex flex-col justify-between group"
+                                    >
+                                        <div>
+                                            {/* Card Header Profile */}
+                                            <div className="flex items-start justify-between gap-4">
+                                                <div className="flex items-center gap-3">
+                                                    <img
+                                                        src={
+                                                            emp.userId?.profileImage
+                                                                ? `${IMAGE_URL}/${emp.userId.profileImage}`
+                                                                : "/default-avatar.png"
+                                                        }
+                                                        alt={emp.userId.name}
+                                                        className="w-12 h-12 rounded-full object-cover border border-gray-200"
+                                                    />
+                                                    <div className="flex flex-col">
+                                                        <span className="text-base font-bold text-gray-900 group-hover:text-blue-600 transition-colors leading-tight">
+                                                            {emp.userId.name}
+                                                        </span>
+                                                        <span className="text-[10px] font-bold text-gray-400 font-mono mt-1">
+                                                            {emp.employeeId}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                                <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full border ${emp.status === 'Active'
+                                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
+                                                    : 'bg-amber-50 text-amber-700 border-amber-100'
+                                                    }`}>
+                                                    {emp.status}
+                                                </span>
+                                            </div>
+
+                                            {/* Department badge & Designation */}
+                                            <div className="mt-5 space-y-2">
+                                                <div className="flex items-center gap-2 text-xs font-semibold text-gray-500">
+                                                    <Building2 size={13} className="text-blue-600" />
+                                                    <span>{emp.department.dep_name} Dept</span>
+                                                </div>
+                                                <div className="flex items-center gap-2 text-xs font-bold text-gray-800">
+                                                    <Briefcase size={13} className="text-gray-400" />
+                                                    <span>{emp.designation}</span>
                                                 </div>
                                             </div>
-                                            <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full border ${emp.status === 'Active'
-                                                ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
-                                                : 'bg-amber-50 text-amber-700 border-amber-100'
-                                                }`}>
-                                                {emp.status}
+                                        </div>
+
+                                        {/* Actions & details panel */}
+                                        <div className="mt-6 pt-4 border-t border-gray-100 flex items-center justify-between text-xs text-gray-400 font-semibold" onClick={(e) => e.stopPropagation()}>
+                                            <span>
+                                                Joined: {new Date(emp.createAt).toLocaleDateString("en-GB")}
                                             </span>
-                                        </div>
-
-                                        {/* Department badge & Designation */}
-                                        <div className="mt-5 space-y-2">
-                                            <div className="flex items-center gap-2 text-xs font-semibold text-gray-500">
-                                                <Building2 size={13} className="text-blue-600" />
-                                                <span>{emp.department.dep_name} Dept</span>
-                                            </div>
-                                            <div className="flex items-center gap-2 text-xs font-bold text-gray-800">
-                                                <Briefcase size={13} className="text-gray-400" />
-                                                <span>{emp.designation}</span>
+                                            <div className="flex items-center gap-1">
+                                                <button
+                                                    onClick={() => navigate(`/admin-dashboard/employees/${emp._id}`)}
+                                                    className="p-1.5 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 border border-transparent hover:border-blue-100 transition-all outline-none cursor-pointer"
+                                                >
+                                                    <Eye size={13} />
+                                                </button>
+                                                <button
+                                                    onClick={() => navigate(`/admin-dashboard/employees/edit-employee/${emp._id}`)}
+                                                    className="p-1.5 rounded-lg text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 border border-transparent hover:border-indigo-100 transition-all outline-none cursor-pointer"
+                                                    title="Edit Credentials & Info"
+                                                >
+                                                    <Edit2 size={13} />
+                                                </button>
+                                                <button
+                                                    onClick={() => {
+                                                        setIsDeleteOpen(true);
+                                                        setEmployeeToDelete(emp._id)
+                                                    }}
+                                                    className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 border border-transparent hover:border-red-100 transition-all outline-none cursor-pointer"
+                                                >
+                                                    <Trash2 size={13} />
+                                                </button>
                                             </div>
                                         </div>
                                     </div>
-
-                                    {/* Actions & details panel */}
-                                    <div className="mt-6 pt-4 border-t border-gray-100 flex items-center justify-between text-xs text-gray-400 font-semibold" onClick={(e) => e.stopPropagation()}>
-                                        <span>
-                                            Joined: {new Date(emp.createAt).toLocaleDateString("en-GB")}
-                                        </span>
-                                        <div className="flex items-center gap-1">
-                                            <button
-                                                onClick={() => navigate(`/admin-dashboard/employees/${emp._id}`)}
-                                                className="p-1.5 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 border border-transparent hover:border-blue-100 transition-all outline-none cursor-pointer"
-                                            >
-                                                <Eye size={13} />
-                                            </button>
-                                            <button
-                                                onClick={() => navigate(`/admin-dashboard/employees/edit-employee/${emp._id}`)}
-                                                className="p-1.5 rounded-lg text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 border border-transparent hover:border-indigo-100 transition-all outline-none cursor-pointer"
-                                                title="Edit Credentials & Info"
-                                            >
-                                                <Edit2 size={13} />
-                                            </button>
-                                            <button
-                                                onClick={() => {
-                                                    setIsDeleteOpen(true);
-                                                    setEmployeeToDelete(emp._id)
-                                                }}
-                                                className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 border border-transparent hover:border-red-100 transition-all outline-none cursor-pointer"
-                                            >
-                                                <Trash2 size={13} />
-                                            </button>
-                                        </div>
-                                    </div>
+                                ))
+                            ) : (
+                                <div className="col-span-full bg-white border border-gray-200 rounded-2xl py-14 text-center text-gray-400 text-sm font-medium">
+                                    No employees found matching the filters.
                                 </div>
-                            ))
-                        ) : (
-                            <div className="col-span-full bg-white border border-gray-200 rounded-2xl py-14 text-center text-gray-400 text-sm font-medium">
-                                No employees found matching the filters.
-                            </div>
-                        )}
+                            )}
+                        </div>
+
+                        {/* Pagination for Grid View */}
+                        <div className="bg-white border border-gray-200/80 rounded-2xl overflow-hidden shadow-xs">
+                            <Pagination
+                                currentPage={currentPage}
+                                totalRecords={filteredEmployees.length}
+                                pageSize={pageSize}
+                                onPageChange={(page) => setCurrentPage(page)}
+                                onPageSizeChange={(newSize) => setPageSize(newSize)}
+                            />
+                        </div>
                     </div>
                 )}
 

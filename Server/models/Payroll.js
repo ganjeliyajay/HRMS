@@ -8,6 +8,8 @@ const payrollSchema = new mongoose.Schema(
         basicSalary: { type: Number, required: true, min: 0 },
         allowances: { type: Number, default: 0, min: 0 },
         deductions: { type: Number, default: 0, min: 0 },
+        lateDeductions: { type: Number, default: 0, min: 0 },
+        excessLeaveDeductions: { type: Number, default: 0, min: 0 },
         bonus: { type: Number, default: 0, min: 0 },
         overtime: { type: Number, default: 0, min: 0 },
         grossSalary: { type: Number, required: true, min: 0 },

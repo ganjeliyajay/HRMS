@@ -1,5 +1,6 @@
 import Department from "../models/Department.js"
 import mongoose from "mongoose";
+import Employee from "../models/Employees.js"
 
 
 export const addDepartment = async (req, res) => {
@@ -7,7 +8,7 @@ export const addDepartment = async (req, res) => {
 
         const { dep_name, dep_description } = req.body;
 
-        if (!dep_name || !dep_name.trim()) {
+        if (!dep_name || typeof dep_name !== "string" || !dep_name.trim()) {
             return res.status(400).json({
                 success: false,
                 message: "Department name is required"
@@ -27,7 +28,7 @@ export const addDepartment = async (req, res) => {
 
         const department = await Department.create({
             dep_name: dep_name.trim(),
-            dep_description
+            dep_description: typeof dep_description === "string" ? dep_description.trim() : (dep_description || "")
         });
 
         return res.status(201).json({
@@ -36,6 +37,12 @@ export const addDepartment = async (req, res) => {
         });
 
     } catch (error) {
+        if (error.code === 11000) {
+            return res.status(400).json({
+                success: false,
+                message: "Department already exists"
+            });
+        }
         return res.status(500).json({
             success: false,
             message: error.message
@@ -117,6 +124,13 @@ export const updateDepartment = async (req, res) => {
             });
         }
 
+        if (!dep_name || typeof dep_name !== "string" || !dep_name.trim()) {
+            return res.status(400).json({
+                success: false,
+                message: "Department name is required"
+            });
+        }
+
         const existingDepartment = await Department.findOne({
             dep_name: dep_name.trim(),
             _id: { $ne: id }
@@ -133,7 +147,7 @@ export const updateDepartment = async (req, res) => {
             id,
             {
                 dep_name: dep_name.trim(),
-                dep_description
+                dep_description: typeof dep_description === "string" ? dep_description.trim() : (dep_description || "")
             },
             {
                 new: true,
@@ -154,6 +168,12 @@ export const updateDepartment = async (req, res) => {
         });
 
     } catch (error) {
+        if (error.code === 11000) {
+            return res.status(400).json({
+                success: false,
+                message: "Department already exists"
+            });
+        }
         return res.status(500).json({
             success: false,
             message: error.message
@@ -175,7 +195,6 @@ export const deleteDepartment = async (req, res) => {
         const employeeExists = await Employee.findOne({
             department: id
         });
-
         if (employeeExists) {
             return res.status(400).json({
                 success: false,

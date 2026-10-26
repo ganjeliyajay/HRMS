@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "node test_e2e_verification.js",
+    "seed": "node seed_realistic_data.js",
     "dev": "nodemon index.js"
   },
   "keywords": [],

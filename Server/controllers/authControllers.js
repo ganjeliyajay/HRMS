@@ -18,9 +18,9 @@ export const login = async (req, res) => {
         });
 
         if (!user) {
-            return res.status(404).json({
+            return res.status(401).json({
                 success: false,
-                message: "User not found"
+                message: "Invalid credentials"
             });
         }
 

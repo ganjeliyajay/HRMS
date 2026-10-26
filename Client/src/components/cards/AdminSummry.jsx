@@ -292,10 +292,10 @@ const AdminSummry = () => {
               <p className="text-xs text-gray-400 font-medium mt-0.5">Corporate calendar holidays</p>
             </div>
             <button
-              onClick={() => navigate('/admin-dashboard/attendance')}
-              className="text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors"
+              onClick={() => navigate('/admin-dashboard/holidays')}
+              className="text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors cursor-pointer"
             >
-              Attendance Calendar
+              Manage Holidays →
             </button>
           </div>
 

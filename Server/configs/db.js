@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 
 export const DB = async () => {
     try {
-        let uri = process.env.MONGO_URI || process.env.DB || "mongodb://127.0.0.1:27017/HEMS-System?retryWrites=false";
+        let uri = process.env.MONGO_URI || process.env.DB || "mongodb://127.0.0.1:27017/HRMS-System?retryWrites=false";
         if (!uri.includes("retryWrites=")) {
             uri += (uri.includes("?") ? "&" : "?") + "retryWrites=false";
         }

@@ -1,7 +1,14 @@
 import Leave from "../models/Leave.js";
 import Employee from "../models/Employees.js";
 import Notification from "../models/Notification.js";
-import { getISTStartOfYear } from "../utils/timeZone.js";
+import LeavePolicy from "../models/LeavePolicy.js";
+import ExcessLeaveDeduction from "../models/ExcessLeaveDeduction.js";
+import { getISTStartOfYear, getISTMonthAndYear } from "../utils/timeZone.js";
+import {
+    calculateEmployeeLeaveBalances,
+    calculateMonthlyExcessLeave,
+    syncMonthlyExcessLeaveDeductions
+} from "../utils/leaveCalculations.js";
 
 export const applyLeave = async (req, res) => {
     try {
@@ -68,19 +75,12 @@ export const applyLeave = async (req, res) => {
             });
         }
 
-        // Leave quota validation (default 24 days per year in IST)
-        const startOfYear = getISTStartOfYear(start);
-        const approvedLeaves = await Leave.find({
-            employeeId: employee._id,
-            status: "Approved",
-            startDate: { $gte: startOfYear }
-        });
+        // Leave quota validation using authoritative balance calculation in IST
+        const leaveYear = start.getFullYear();
+        const balanceData = await calculateEmployeeLeaveBalances(employee._id, null, leaveYear);
+        const remaining = balanceData.annual.remaining;
 
-        const usedDays = approvedLeaves.reduce((sum, l) => sum + (Number(l.totalDays) || 0), 0);
-        const totalQuota = 24;
-        const remaining = Math.max(0, totalQuota - usedDays);
-
-        if (totalDays > remaining) {
+        if (leaveType !== "Unpaid Leave" && totalDays > remaining) {
             return res.status(400).json({
                 success: false,
                 message: `Insufficient leave balance. You requested ${totalDays} day(s) but only have ${remaining} day(s) remaining.`
@@ -136,28 +136,14 @@ export const getMyLeaves = async (req, res) => {
             .sort({ createdAt: -1 })
             .lean();
 
-        // Calculate dynamic leave balance for current year
-        const currentYear = new Date().getFullYear();
-        const startOfYear = new Date(currentYear, 0, 1);
-
-        const approvedLeaves = leaves.filter(l =>
-            l.status === "Approved" && new Date(l.startDate) >= startOfYear
-        );
-
-        const usedDays = approvedLeaves.reduce((sum, l) => sum + (Number(l.totalDays) || 0), 0);
-        const pendingCount = leaves.filter(l => l.status === "Pending").length;
-        const totalEntitlement = 24;
-        const remainingDays = Math.max(0, totalEntitlement - usedDays);
+        // Calculate dynamic leave balance for full year and selected month in IST
+        const { month, year } = req.query;
+        const leaveBalance = await calculateEmployeeLeaveBalances(employee._id, month, year);
 
         return res.status(200).json({
             success: true,
             leaves,
-            leaveBalance: {
-                total: totalEntitlement,
-                used: usedDays,
-                remaining: remainingDays,
-                pending: pendingCount
-            }
+            leaveBalance
         });
     } catch (error) {
         return res.status(500).json({
@@ -285,6 +271,16 @@ export const approveLeave = async (req, res) => {
 
         await leave.save();
 
+        // Synchronize excess leave deductions for the leave period
+        const empId = leave.employeeId?._id || leave.employeeId;
+        const { month: startMonth, year: startYear } = getISTMonthAndYear(leave.startDate);
+        const { month: endMonth, year: endYear } = getISTMonthAndYear(leave.endDate);
+
+        await syncMonthlyExcessLeaveDeductions(empId, startMonth, startYear);
+        if (startMonth !== endMonth || startYear !== endYear) {
+            await syncMonthlyExcessLeaveDeductions(empId, endMonth, endYear);
+        }
+
         // Create notification for employee
         if (leave.employeeId?.userId?._id) {
             await Notification.create({
@@ -341,6 +337,16 @@ export const rejectLeave = async (req, res) => {
 
         await leave.save();
 
+        // Reconcile/remove any un-deducted excess leave deductions
+        const empId = leave.employeeId?._id || leave.employeeId;
+        const { month: startMonth, year: startYear } = getISTMonthAndYear(leave.startDate);
+        const { month: endMonth, year: endYear } = getISTMonthAndYear(leave.endDate);
+
+        await syncMonthlyExcessLeaveDeductions(empId, startMonth, startYear);
+        if (startMonth !== endMonth || startYear !== endYear) {
+            await syncMonthlyExcessLeaveDeductions(empId, endMonth, endYear);
+        }
+
         // Create notification for employee
         if (leave.employeeId?.userId?._id) {
             await Notification.create({
@@ -396,6 +402,15 @@ export const cancelLeave = async (req, res) => {
         leave.status = "Cancelled";
         await leave.save();
 
+        // Reconcile excess deductions
+        const { month: startMonth, year: startYear } = getISTMonthAndYear(leave.startDate);
+        const { month: endMonth, year: endYear } = getISTMonthAndYear(leave.endDate);
+
+        await syncMonthlyExcessLeaveDeductions(employee._id, startMonth, startYear);
+        if (startMonth !== endMonth || startYear !== endYear) {
+            await syncMonthlyExcessLeaveDeductions(employee._id, endMonth, endYear);
+        }
+
         return res.status(200).json({
             success: true,
             message: "Leave cancelled successfully",
@@ -406,5 +421,213 @@ export const cancelLeave = async (req, res) => {
             success: false,
             message: error.message
         });
+    }
+};
+
+export const getLeaveBalance = async (req, res) => {
+    try {
+        const user = req.user;
+        const employee = await Employee.findOne({ userId: user._id });
+
+        if (!employee) {
+            return res.status(404).json({
+                success: false,
+                message: "Employee profile not found"
+            });
+        }
+
+        const { month, year } = req.query;
+        const leaveBalance = await calculateEmployeeLeaveBalances(employee._id, month, year);
+
+        return res.status(200).json({
+            success: true,
+            leaveBalance
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+export const getLeavePolicy = async (req, res) => {
+    try {
+        let policy = await LeavePolicy.findOne({ isActive: true });
+        if (!policy) {
+            policy = await LeavePolicy.create({});
+        }
+        return res.status(200).json({
+            success: true,
+            policy
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+export const updateLeavePolicy = async (req, res) => {
+    try {
+        const { payrollDivisor, annualLeaveQuotaDefault, salaryBasis, name, description } = req.body;
+
+        if (payrollDivisor !== undefined && (isNaN(Number(payrollDivisor)) || Number(payrollDivisor) < 1)) {
+            return res.status(400).json({
+                success: false,
+                message: "Payroll divisor must be a valid number of at least 1 payable day"
+            });
+        }
+
+        if (annualLeaveQuotaDefault !== undefined && (isNaN(Number(annualLeaveQuotaDefault)) || Number(annualLeaveQuotaDefault) < 0)) {
+            return res.status(400).json({
+                success: false,
+                message: "Annual leave quota must be a non-negative number"
+            });
+        }
+
+        let policy = await LeavePolicy.findOne({ isActive: true });
+        if (!policy) {
+            policy = new LeavePolicy({});
+        }
+
+        if (payrollDivisor !== undefined) policy.payrollDivisor = Number(payrollDivisor);
+        if (annualLeaveQuotaDefault !== undefined) policy.annualLeaveQuotaDefault = Number(annualLeaveQuotaDefault);
+        if (salaryBasis && ["basic", "gross"].includes(salaryBasis)) policy.salaryBasis = salaryBasis;
+        if (name) policy.name = name.trim();
+        if (description) policy.description = description.trim();
+
+        await policy.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Leave and excess deduction policy updated successfully",
+            policy
+        });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
+
+export const getMyExcessLeaveSummary = async (req, res) => {
+    try {
+        const user = req.user;
+        const employee = await Employee.findOne({ userId: user._id });
+        if (!employee) {
+            return res.status(404).json({ success: false, message: "Employee profile not found" });
+        }
+
+        const { month, year } = req.query;
+        const istCurrent = getISTMonthAndYear(new Date());
+        const m = Number(month) || istCurrent.month;
+        const y = Number(year) || istCurrent.year;
+
+        const summary = await calculateMonthlyExcessLeave(employee._id, m, y);
+        const deductionRecords = await ExcessLeaveDeduction.find({
+            employeeId: employee._id,
+            month: m,
+            year: y
+        }).populate("payrollId", "netSalary paymentStatus paymentDate");
+
+        return res.status(200).json({
+            success: true,
+            summary,
+            deductionRecords
+        });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+export const getAdminExcessLeaveSummary = async (req, res) => {
+    try {
+        const { month, year, department, search } = req.query;
+        const istCurrent = getISTMonthAndYear(new Date());
+        const m = Number(month) || istCurrent.month;
+        const y = Number(year) || istCurrent.year;
+
+        let empQuery = { status: "Active" };
+        if (department && department !== "All") {
+            empQuery.department = department;
+        }
+
+        const employees = await Employee.find(empQuery)
+            .populate("userId", "name email profileImage")
+            .populate("department", "dep_name")
+            .lean();
+
+        let employeeSummaries = [];
+        let totalEmployeesWithExcess = 0;
+        let totalExcessDays = 0;
+        let totalEstimatedDeductions = 0;
+        let totalDeductedInPayroll = 0;
+
+        for (const emp of employees) {
+            const summary = await calculateMonthlyExcessLeave(emp._id, m, y);
+            if (!summary) continue;
+
+            const existingDeduction = await ExcessLeaveDeduction.findOne({
+                employeeId: emp._id,
+                month: m,
+                year: y
+            });
+
+            const isDeducted = !!(existingDeduction && existingDeduction.isDeductedInPayroll);
+            if (summary.excessDaysInMonth > 0) {
+                totalEmployeesWithExcess += 1;
+                totalExcessDays += summary.excessDaysInMonth;
+                totalEstimatedDeductions = Number((totalEstimatedDeductions + summary.totalExcessDeduction).toFixed(2));
+                if (isDeducted) {
+                    totalDeductedInPayroll = Number((totalDeductedInPayroll + (existingDeduction.deductionAmount || summary.totalExcessDeduction)).toFixed(2));
+                }
+            }
+
+            employeeSummaries.push({
+                employee: {
+                    _id: emp._id,
+                    employeeId: emp.employeeId,
+                    name: emp.userId?.name || "N/A",
+                    email: emp.userId?.email || "N/A",
+                    designation: emp.designation,
+                    department: emp.department?.dep_name || "General"
+                },
+                ...summary,
+                isDeductedInPayroll: isDeducted,
+                payrollId: existingDeduction?.payrollId || null
+            });
+        }
+
+        if (search) {
+            const term = search.toLowerCase();
+            employeeSummaries = employeeSummaries.filter(es =>
+                es.employee.name.toLowerCase().includes(term) ||
+                es.employee.employeeId.toLowerCase().includes(term) ||
+                es.employee.email.toLowerCase().includes(term)
+            );
+        }
+
+        let policy = await LeavePolicy.findOne({ isActive: true });
+        if (!policy) policy = await LeavePolicy.create({});
+
+        return res.status(200).json({
+            success: true,
+            month: m,
+            year: y,
+            policy,
+            stats: {
+                totalEmployeesTracked: employeeSummaries.length,
+                totalEmployeesWithExcess,
+                totalExcessDays,
+                totalEstimatedDeductions,
+                totalDeductedInPayroll
+            },
+            employeeSummaries
+        });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: error.message });
     }
 };

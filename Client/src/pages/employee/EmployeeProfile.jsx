@@ -121,7 +121,7 @@ const EmployeeProfile = () => {
     const avatarUrl = imagePreview || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80';
 
     return (
-        <div className="space-y-6">
+        <div className="p-4 sm:p-6 md:p-8 space-y-6 w-full">
             
             {/* TOAST FEEDBACK */}
             {toast && (

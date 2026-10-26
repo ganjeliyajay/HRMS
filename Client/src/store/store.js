@@ -7,6 +7,7 @@ import leaveSlice from "./leaves/LeaveSlice";
 import salarySlice from "./salary/SalarySlice";
 import payrollSlice from "./payroll/PayrollSlice";
 import dashboardSlice from "./dashboard/DashboardSlice";
+import holidaySlice from "./holidays/HolidaySlice";
 
 export const store = configureStore({
     reducer: {
@@ -17,7 +18,8 @@ export const store = configureStore({
         leave: leaveSlice,
         salary: salarySlice,
         payroll: payrollSlice,
-        dashboard: dashboardSlice
+        dashboard: dashboardSlice,
+        holiday: holidaySlice
     }
 });
 

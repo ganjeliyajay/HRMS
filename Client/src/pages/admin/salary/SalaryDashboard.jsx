@@ -23,6 +23,7 @@ import { getEmployees, updateEmployee } from '../../../store/employees/Employees
 import { getDepartment } from '../../../store/department/DepartmentThunk';
 import { fetchAllPayroll, generatePayroll, getPayslipDetails, markPaymentStatus } from '../../../store/payroll/PayrollThunk';
 import { downloadPayslipPDF } from '../../../utils/pdfGenerator';
+import Pagination from '../../../components/common/Pagination';
 
 const SalaryDashboard = () => {
     const dispatch = useDispatch();
@@ -38,6 +39,12 @@ const SalaryDashboard = () => {
     const [selectedDeptFilter, setSelectedDeptFilter] = useState('All');
     const [toast, setToast] = useState(null);
     const [activeTab, setActiveTab] = useState('salaries'); // 'salaries' | 'payroll'
+
+    // Pagination states
+    const [salaryPage, setSalaryPage] = useState(1);
+    const [salaryPageSize, setSalaryPageSize] = useState(10);
+    const [payrollPage, setPayrollPage] = useState(1);
+    const [payrollPageSize, setPayrollPageSize] = useState(10);
 
     // Modal state for editing salary
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -169,6 +176,13 @@ const SalaryDashboard = () => {
         return matchesSearch && matchesDept;
     });
 
+    useEffect(() => {
+        setSalaryPage(1);
+    }, [searchQuery, selectedDeptFilter]);
+
+    const paginatedEmployees = filteredEmployees.slice((salaryPage - 1) * salaryPageSize, salaryPage * salaryPageSize);
+    const paginatedPayrolls = (payrolls || []).slice((payrollPage - 1) * payrollPageSize, payrollPage * payrollPageSize);
+
     // Helper to get image path or null
     const getProfileImage = (profileImage) => {
         if (!profileImage) return null;
@@ -267,7 +281,7 @@ const SalaryDashboard = () => {
     };
 
     return (
-        <div className="flex-1 min-h-screen bg-gray-50/50 p-4 sm:p-6 pt-20 md:pt-8 md:p-8 overflow-y-auto selection:bg-blue-600 selection:text-white w-full">
+        <div className="flex-1 min-h-screen bg-gray-50/50 p-4 sm:p-6 md:p-8 overflow-y-auto selection:bg-blue-600 selection:text-white w-full">
             
             {/* TOAST FEEDBACK */}
             {toast && (
@@ -527,7 +541,7 @@ const SalaryDashboard = () => {
                                                 </td>
                                             </tr>
                                         ) : filteredEmployees.length > 0 ? (
-                                            filteredEmployees.map((emp) => {
+                                            paginatedEmployees.map((emp) => {
                                                 const deptName = emp.department?.dep_name || 'Unassigned';
                                                 return (
                                                     <tr key={emp._id} className="hover:bg-gray-50/30 transition-all duration-200">
@@ -611,6 +625,15 @@ const SalaryDashboard = () => {
                                     </tbody>
                                 </table>
                             </div>
+
+                            {/* Pagination for Salaries Table */}
+                            <Pagination
+                                currentPage={salaryPage}
+                                totalRecords={filteredEmployees.length}
+                                pageSize={salaryPageSize}
+                                onPageChange={(page) => setSalaryPage(page)}
+                                onPageSizeChange={(newSize) => setSalaryPageSize(newSize)}
+                            />
                         </div>
                     </section>
                 </>
@@ -627,7 +650,10 @@ const SalaryDashboard = () => {
                                         <th className="py-4 px-6">Period</th>
                                         <th className="py-4 px-6">Employee</th>
                                         <th className="py-4 px-6">Gross Pay</th>
-                                        <th className="py-4 px-6">Deductions</th>
+                                        <th className="py-4 px-6">Base Deductions</th>
+                                        <th className="py-4 px-6">Late Penalties</th>
+                                        <th className="py-4 px-6">Excess Leave</th>
+                                        <th className="py-4 px-6">Total Deductions</th>
                                         <th className="py-4 px-6">Net Take-Home</th>
                                         <th className="py-4 px-6">Status</th>
                                         <th className="py-4 px-6 text-right w-44">Actions</th>
@@ -636,27 +662,28 @@ const SalaryDashboard = () => {
                                 <tbody className="divide-y divide-gray-150">
                                     {payrollLoading ? (
                                         <tr>
-                                            <td colSpan="7" className="py-8 text-center text-sm text-gray-400">
+                                            <td colSpan="10" className="py-8 text-center text-sm text-gray-400">
                                                 Loading payroll records...
                                             </td>
                                         </tr>
                                     ) : (payrolls || []).length === 0 ? (
                                         <tr>
-                                            <td colSpan="7" className="py-12 text-center text-sm text-gray-400 font-medium">
+                                            <td colSpan="10" className="py-12 text-center text-sm text-gray-400 font-medium">
                                                 No payrolls generated yet. Click "Generate Monthly Payroll" to run calculation.
                                             </td>
                                         </tr>
                                     ) : (
-                                        payrolls.map((p) => {
+                                        paginatedPayrolls.map((p) => {
                                             const monthName = new Date(p.year, p.month - 1).toLocaleString('default', { month: 'short' });
                                             const empName = p.employeeId?.userId?.name || 'Staff';
                                             const empId = p.employeeId?.employeeId || 'EMP';
+                                            const baseDeductions = Math.max(0, (p.deductions || 0) - (p.lateDeductions || 0) - (p.excessLeaveDeductions || 0));
 
                                             return (
                                                 <tr key={p._id} className="hover:bg-gray-50/50 transition-colors">
                                                     <td className="py-4 px-6">
                                                         <span className="font-mono text-xs font-bold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg">
-                                                            {monthName} {p.year}
+                                                             {monthName} {p.year}
                                                         </span>
                                                     </td>
                                                     <td className="py-4 px-6">
@@ -668,10 +695,31 @@ const SalaryDashboard = () => {
                                                     <td className="py-4 px-6 text-sm font-semibold text-gray-700">
                                                         {formatCurrency(p.grossSalary)}
                                                     </td>
-                                                    <td className="py-4 px-6 text-sm font-semibold text-rose-600">
+                                                    <td className="py-4 px-6 text-sm font-semibold text-gray-500 font-mono">
+                                                        {formatCurrency(baseDeductions)}
+                                                    </td>
+                                                    <td className="py-4 px-6 text-sm">
+                                                        {p.lateDeductions > 0 ? (
+                                                            <span className="inline-flex items-center gap-1 font-mono font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md text-xs">
+                                                                -{formatCurrency(p.lateDeductions)}
+                                                            </span>
+                                                        ) : (
+                                                            <span className="text-gray-400 font-mono text-xs">₹0</span>
+                                                        )}
+                                                    </td>
+                                                    <td className="py-4 px-6 text-sm">
+                                                        {p.excessLeaveDeductions > 0 ? (
+                                                            <span className="inline-flex items-center gap-1 font-mono font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md text-xs">
+                                                                -{formatCurrency(p.excessLeaveDeductions)}
+                                                            </span>
+                                                        ) : (
+                                                            <span className="text-gray-400 font-mono text-xs">₹0</span>
+                                                        )}
+                                                    </td>
+                                                    <td className="py-4 px-6 text-sm font-semibold text-rose-600 font-mono">
                                                         {formatCurrency(p.deductions)}
                                                     </td>
-                                                    <td className="py-4 px-6 text-sm font-extrabold text-emerald-600">
+                                                    <td className="py-4 px-6 text-sm font-extrabold text-emerald-600 font-mono">
                                                         {formatCurrency(p.netSalary)}
                                                     </td>
                                                     <td className="py-4 px-6">
@@ -708,6 +756,15 @@ const SalaryDashboard = () => {
                                 </tbody>
                             </table>
                         </div>
+
+                        {/* Pagination for Payroll Records Table */}
+                        <Pagination
+                            currentPage={payrollPage}
+                            totalRecords={(payrolls || []).length}
+                            pageSize={payrollPageSize}
+                            onPageChange={(page) => setPayrollPage(page)}
+                            onPageSizeChange={(newSize) => setPayrollPageSize(newSize)}
+                        />
                     </div>
                 </section>
             )}

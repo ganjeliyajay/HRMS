@@ -62,7 +62,6 @@ app.use("/hrms/holidays", holidayRoutes);
 app.use("/hrms/notifications", notificationRoutes);
 app.use("/hrms/reports", reportRoutes);
 
-// Global 404 Handler
 app.use((req, res) => {
     res.status(404).json({
         success: false,

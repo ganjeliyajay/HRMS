@@ -10,6 +10,7 @@ const employeeSchema = new mongoose.Schema(
         designation: { type: String, required: true },
         department: { type: Schema.Types.ObjectId, ref: "Department", required: true },
         salary: { type: Number, required: true, min: 0 },
+        annualLeaveQuota: { type: Number, default: 24, min: 0 },
         status: { type: String, enum: ["Active", "Inactive", "Terminated"], default: "Active" }
     },
     {

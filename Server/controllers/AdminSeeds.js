@@ -18,13 +18,24 @@ const createAdmin = async () => {
     }
 
     const adminEmail = (process.env.ADMIN_EMAIL || "admin@gmail.com").toLowerCase().trim();
-    const adminPassword = process.env.ADMIN_PASSWORD || "admin@123";
+    const adminPassword = process.env.ADMIN_PASSWORD || "123456";
     const adminName = process.env.ADMIN_NAME || "System Admin";
 
     const admin = await User.findOne({ email: adminEmail });
 
     if (admin) {
-      console.log("ℹ️ System admin account verified.");
+      if (!isProduction) {
+        const isMatch = await bcrypt.compare(adminPassword, admin.password);
+        if (!isMatch) {
+          admin.password = await bcrypt.hash(adminPassword, 10);
+          await admin.save();
+          console.log(`ℹ️ System admin password synchronized for demo.`);
+        } else {
+          console.log("ℹ️ System admin account verified.");
+        }
+      } else {
+        console.log("ℹ️ System admin account verified.");
+      }
       return;
     }
 

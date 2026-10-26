@@ -45,3 +45,66 @@ export const getAttendanceByEmployee = createAsyncThunk('attendance/employee-att
         return rejectWithValue(error.response?.data || { message: error.message })
     }
 })
+
+export const getMyLateSummary = createAsyncThunk('attendance/my-late-summary', async (params = {}, { rejectWithValue }) => {
+    try {
+        const res = await API.get('attendance/late-summary/me', { params })
+        return res.data.summary
+    } catch (error) {
+        return rejectWithValue(error.response?.data || { message: error.message })
+    }
+})
+
+export const getAdminLateTracking = createAsyncThunk('attendance/admin-late-tracking', async (params = {}, { rejectWithValue }) => {
+    try {
+        const res = await API.get('attendance/late-summary/admin', { params })
+        return res.data
+    } catch (error) {
+        return rejectWithValue(error.response?.data || { message: error.message })
+    }
+})
+
+export const waivePenalty = createAsyncThunk('attendance/waive-penalty', async ({ id, waiverReason }, { rejectWithValue }) => {
+    try {
+        const res = await API.put(`attendance/penalties/${id}/waive`, { waiverReason })
+        return res.data.penalty
+    } catch (error) {
+        return rejectWithValue(error.response?.data || { message: error.message })
+    }
+})
+
+export const getLatePolicy = createAsyncThunk('attendance/get-policy', async (_, { rejectWithValue }) => {
+    try {
+        const res = await API.get('attendance/policy')
+        return res.data.policy
+    } catch (error) {
+        return rejectWithValue(error.response?.data || { message: error.message })
+    }
+})
+
+export const getMyLatePenalties = createAsyncThunk('attendance/my-late-penalties', async (params = {}, { rejectWithValue }) => {
+    try {
+        const res = await API.get('attendance/late-penalties/me', { params })
+        return res.data
+    } catch (error) {
+        return rejectWithValue(error.response?.data || { message: error.message })
+    }
+})
+
+export const getAdminLatePenalties = createAsyncThunk('attendance/admin-late-penalties', async (params = {}, { rejectWithValue }) => {
+    try {
+        const res = await API.get('attendance/late-penalties/admin', { params })
+        return res.data
+    } catch (error) {
+        return rejectWithValue(error.response?.data || { message: error.message })
+    }
+})
+
+export const updateLatePolicy = createAsyncThunk('attendance/update-policy', async (policyData, { rejectWithValue }) => {
+    try {
+        const res = await API.put('attendance/policy', policyData)
+        return res.data.policy
+    } catch (error) {
+        return rejectWithValue(error.response?.data || { message: error.message })
+    }
+})

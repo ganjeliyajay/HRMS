@@ -15,6 +15,7 @@ import { deleteDepartment, getDepartment } from '../../../store/department/Depar
 import { useEffect } from 'react';
 import DeleteModal from '../../../components/common/DeleteModal'
 import { getEmployees } from '../../../store/employees/EmployeesThunk';
+import Pagination from '../../../components/common/Pagination';
 
 const DepartmentList = () => {
   const navigate = useNavigate();
@@ -47,6 +48,10 @@ const DepartmentList = () => {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [selectedDeptId, setSelectedDeptId] = useState(null);
 
+  // Pagination states
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
   const handleDeleteDepartment = async () => {
     await dispatch(deleteDepartment(selectedDeptId)).unwrap();
 
@@ -57,19 +62,27 @@ const DepartmentList = () => {
   };
 
 
-  // Filter departments based on search query
   const filteredDepartments = department?.filter((dept) =>
     dept.dep_name
       ?.toLowerCase()
       .includes(searchQuery.toLowerCase())
   ) || [];
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery]);
+
+  const paginatedDepartments = filteredDepartments.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  );
+
   if (dep_loading) {
     return <p>Loading...</p>;
   }
 
   return (
-    <div className="flex-1 min-h-screen bg-gray-50/50 p-4 sm:p-6 pt-20 md:pt-8 md:p-8 overflow-y-auto selection:bg-blue-600 selection:text-white w-full">
+    <div className="flex-1 min-h-screen bg-gray-50/50 p-4 sm:p-6 md:p-8 overflow-y-auto selection:bg-blue-600 selection:text-white w-full">
       {/* ========================================================================= */}
       {/* HEADER SECTION */}
       {/* ========================================================================= */}
@@ -190,9 +203,11 @@ const DepartmentList = () => {
               </thead>
               <tbody className="divide-y divide-gray-150/60">
                 {filteredDepartments.length > 0 ? (
-                  filteredDepartments.map((dept, idx) => (
+                  paginatedDepartments.map((dept, idx) => (
                     <tr key={dept._id} className="hover:bg-gray-50/20 transition-all duration-200">
-                      <td className="py-4 px-6 text-sm font-semibold text-gray-400 text-center">{idx + 1}</td>
+                      <td className="py-4 px-6 text-sm font-semibold text-gray-400 text-center">
+                        {(currentPage - 1) * pageSize + idx + 1}
+                      </td>
                       <td className="py-4 px-6">
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0">
@@ -265,6 +280,15 @@ const DepartmentList = () => {
               </tbody>
             </table>
           </div>
+
+          {/* Integrated Pagination Component */}
+          <Pagination
+            currentPage={currentPage}
+            totalRecords={filteredDepartments.length}
+            pageSize={pageSize}
+            onPageChange={(page) => setCurrentPage(page)}
+            onPageSizeChange={(newSize) => setPageSize(newSize)}
+          />
         </div>
       </section>
       <DeleteModal isOpen={isDeleteModalOpen}

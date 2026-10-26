@@ -23,22 +23,28 @@ import EditEmployees from "../pages/admin/employees/EditEmployees";
 import ViewEmloyee from "../pages/admin/employees/ViewEmployee";
 
 import AttendanceDashboard from "../pages/admin/attendance/AttendanceDashboard";
+import LatePenaltiesDashboard from "../pages/admin/penalties/LatePenaltiesDashboard";
 import SalaryDashboard from "../pages/admin/salary/SalaryDashboard";
 import LeavesDashboard from "../pages/admin/leaves/LeavesDashboard";
+import HolidayManagement from "../pages/admin/holidays/HolidayManagement";
 import ReportsDashboard from "../pages/admin/reports/ReportsDashboard";
 import AnnouncementsDashboard from "../pages/admin/announcements/AnnouncementsDashboard";
 
 import EmployeeDashboard from "../pages/employee/EmployeeDashboard";
 import EmployeeProfile from "../pages/employee/EmployeeProfile";
 import EmployeeAttendance from "../pages/employee/EmployeeAttendance";
+import EmployeeLatePenalties from "../pages/employee/EmployeeLatePenalties";
 import EmployeeLeaves from "../pages/employee/EmployeeLeaves";
 import EmployeePayslips from "../pages/employee/EmployeePayslips";
+
+// Public Landing Page
+import LandingPage from "../pages/landing/LandingPage";
 
 const AppRoutes = () => {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Navigate to="/login" replace />} />
+        <Route path="/" element={<LandingPage />} />
 
         <Route path="/login" element={<Login />} />
 
@@ -69,8 +75,10 @@ const AppRoutes = () => {
           />
 
           <Route path="attendance" element={<AttendanceDashboard />} />
+          <Route path="late-penalties" element={<LatePenaltiesDashboard />} />
           <Route path="salary" element={<SalaryDashboard />} />
           <Route path="leaves" element={<LeavesDashboard />} />
+          <Route path="holidays" element={<HolidayManagement />} />
           <Route path="reports" element={<ReportsDashboard />} />
           <Route path="announcements" element={<AnnouncementsDashboard />} />
         </Route>
@@ -90,9 +98,13 @@ const AppRoutes = () => {
           <Route index element={<EmployeeDashboard />} />
           <Route path="profile" element={<EmployeeProfile />} />
           <Route path="attendance" element={<EmployeeAttendance />} />
+          <Route path="late-penalties" element={<EmployeeLatePenalties />} />
           <Route path="leaves" element={<EmployeeLeaves />} />
           <Route path="payslips" element={<EmployeePayslips />} />
         </Route>
+
+        {/* Fallback route */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   );

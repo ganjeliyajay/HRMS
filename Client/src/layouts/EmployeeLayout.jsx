@@ -1,16 +1,16 @@
-import { Outlet } from 'react-router-dom'
-import EmployeeSidebar from '../components/sidebar/EmployeeSidebar'
+import { Outlet } from 'react-router-dom';
+import EmployeeSidebar from '../components/sidebar/EmployeeSidebar';
 
-const EmployeeDashboard = () => { 
+const EmployeeLayout = () => { 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex flex-col md:flex-row h-screen w-full bg-gray-50/50 overflow-hidden">
       <EmployeeSidebar />
 
-      <div className="flex-1 p-6 bg-gray-50">
+      <main className="flex-1 min-w-0 h-full overflow-y-auto overflow-x-hidden pt-16 md:pt-0">
         <Outlet />
-      </div>
+      </main>
     </div>
-  )
-}
+  );
+};
 
-export default EmployeeDashboard
+export default EmployeeLayout;

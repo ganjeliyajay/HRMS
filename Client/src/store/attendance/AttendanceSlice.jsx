@@ -1,5 +1,18 @@
-import { createSlice } from '@reduxjs/toolkit'
-import { checkIn, checkOut, getAllAttendance, getAttendanceByEmployee, getMyAttendance } from './attendanceThunk'
+import { createSlice } from '@reduxjs/toolkit';
+import {
+    checkIn,
+    checkOut,
+    getAllAttendance,
+    getAttendanceByEmployee,
+    getMyAttendance,
+    getMyLateSummary,
+    getMyLatePenalties,
+    getAdminLateTracking,
+    getAdminLatePenalties,
+    waivePenalty,
+    getLatePolicy,
+    updateLatePolicy
+} from './attendanceThunk'
 
 const AttendanceSlice = createSlice({
     name: "attendance",
@@ -8,7 +21,12 @@ const AttendanceSlice = createSlice({
         att_error: null,
         attendance: [],
         myAttendance: [],
-        employeeAttendance: []
+        employeeAttendance: [],
+        myLateSummary: null,
+        myLatePenalties: null,
+        adminLateTracking: null,
+        adminLatePenalties: null,
+        latePolicy: null
     },
     reducers: {},
     extraReducers: (builder) => {
@@ -79,6 +97,57 @@ const AttendanceSlice = createSlice({
                 state.att_loading = false;
                 state.att_error = action.payload;
             })
+
+            // getMyLateSummary
+            .addCase(getMyLateSummary.fulfilled, (state, action) => {
+                state.myLateSummary = action.payload;
+            })
+
+            // getAdminLateTracking
+            .addCase(getAdminLateTracking.fulfilled, (state, action) => {
+                state.adminLateTracking = action.payload;
+            })
+
+            // getMyLatePenalties
+            .addCase(getMyLatePenalties.fulfilled, (state, action) => {
+                state.myLatePenalties = action.payload;
+            })
+
+            // getAdminLatePenalties
+            .addCase(getAdminLatePenalties.fulfilled, (state, action) => {
+                state.adminLatePenalties = action.payload;
+            })
+
+            // waivePenalty
+            .addCase(waivePenalty.fulfilled, (state, action) => {
+                const waived = action.payload;
+                if (state.adminLateTracking?.tracking) {
+                    state.adminLateTracking.tracking = state.adminLateTracking.tracking.map(emp => {
+                        const updatedPenalties = (emp.penalties || []).map(p => p._id === waived._id ? waived : p);
+                        const activeCount = updatedPenalties.filter(p => p.status === 'Applied' && p.isExceedingGrace).length;
+                        return { ...emp, penalties: updatedPenalties, activePenaltiesCount: activeCount };
+                    });
+                }
+                if (state.adminLatePenalties?.penalties) {
+                    state.adminLatePenalties.penalties = state.adminLatePenalties.penalties.map(p => p._id === waived._id ? { ...p, status: 'Waived', waiverReason: waived.waiverReason } : p);
+                }
+                if (state.myLateSummary?.penalties) {
+                    state.myLateSummary.penalties = state.myLateSummary.penalties.map(p => p._id === waived._id ? waived : p);
+                }
+                if (state.myLatePenalties?.penalties) {
+                    state.myLatePenalties.penalties = state.myLatePenalties.penalties.map(p => p._id === waived._id ? { ...p, status: 'Waived', waiverReason: waived.waiverReason } : p);
+                }
+            })
+
+            // getLatePolicy
+            .addCase(getLatePolicy.fulfilled, (state, action) => {
+                state.latePolicy = action.payload;
+            })
+
+            // updateLatePolicy
+            .addCase(updateLatePolicy.fulfilled, (state, action) => {
+                state.latePolicy = action.payload;
+            });
     }
 })
 
