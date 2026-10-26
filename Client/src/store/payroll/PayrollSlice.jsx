@@ -4,7 +4,8 @@ import {
     generatePayroll,
     getMyPayroll,
     getPayslipDetails,
-    markPaymentStatus
+    markPaymentStatus,
+    recalculatePayroll
 } from "./PayrollThunk";
 
 const initialState = {
@@ -70,6 +71,14 @@ const payrollSlice = createSlice({
         builder.addCase(markPaymentStatus.fulfilled, (state, action) => {
             const updated = action.payload;
             state.payrolls = state.payrolls.map(p => p._id === updated._id ? { ...p, ...updated } : p);
+        });
+
+        // recalculatePayroll
+        builder.addCase(recalculatePayroll.fulfilled, (state, action) => {
+            const updated = action.payload;
+            if (updated && updated._id) {
+                state.payrolls = state.payrolls.map(p => p._id === updated._id ? { ...p, ...updated } : p);
+            }
         });
 
         // getMyPayroll

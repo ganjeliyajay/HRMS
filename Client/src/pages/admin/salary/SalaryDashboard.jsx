@@ -17,11 +17,12 @@ import {
     Sparkles,
     Briefcase,
     FileDown,
-    Play
+    Play,
+    RefreshCw
 } from 'lucide-react';
 import { getEmployees, updateEmployee } from '../../../store/employees/EmployeesThunk';
 import { getDepartment } from '../../../store/department/DepartmentThunk';
-import { fetchAllPayroll, generatePayroll, getPayslipDetails, markPaymentStatus } from '../../../store/payroll/PayrollThunk';
+import { fetchAllPayroll, generatePayroll, getPayslipDetails, markPaymentStatus, recalculatePayroll } from '../../../store/payroll/PayrollThunk';
 import { downloadPayslipPDF } from '../../../utils/pdfGenerator';
 import Pagination from '../../../components/common/Pagination';
 
@@ -277,6 +278,21 @@ const SalaryDashboard = () => {
             showNotification('Payslip PDF downloaded successfully!');
         } catch (error) {
             showNotification(error?.message || 'Failed to download payslip PDF', 'error');
+        }
+    };
+
+    // Recalculate & Sync Payroll
+    const [recalculatingId, setRecalculatingId] = useState(null);
+    const handleRecalculate = async (payrollId) => {
+        setRecalculatingId(payrollId);
+        try {
+            await dispatch(recalculatePayroll(payrollId)).unwrap();
+            showNotification('Payroll synchronized & recalculated successfully!');
+            dispatch(fetchAllPayroll());
+        } catch (error) {
+            showNotification(error?.message || 'Failed to recalculate payroll', 'error');
+        } finally {
+            setRecalculatingId(null);
         }
     };
 
@@ -733,12 +749,23 @@ const SalaryDashboard = () => {
                                                     </td>
                                                     <td className="py-4 px-6 text-right space-x-2">
                                                         {p.paymentStatus !== 'Paid' && (
-                                                            <button
-                                                                onClick={() => handleMarkPaid(p._id)}
-                                                                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-all shadow-xs cursor-pointer"
-                                                            >
-                                                                Pay
-                                                            </button>
+                                                            <>
+                                                                <button
+                                                                    onClick={() => handleRecalculate(p._id)}
+                                                                    disabled={recalculatingId === p._id}
+                                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                                                                    title="Recalculate & Sync Penalties / Deductions"
+                                                                >
+                                                                    <RefreshCw size={11} className={recalculatingId === p._id ? "animate-spin" : ""} />
+                                                                    <span>Sync</span>
+                                                                </button>
+                                                                <button
+                                                                    onClick={() => handleMarkPaid(p._id)}
+                                                                    className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-all shadow-xs cursor-pointer"
+                                                                >
+                                                                    Pay
+                                                                </button>
+                                                            </>
                                                         )}
                                                         <button
                                                             onClick={() => handleDownloadPayslip(p._id)}

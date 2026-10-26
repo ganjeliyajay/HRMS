@@ -50,3 +50,12 @@ export const getPayslipDetails = createAsyncThunk("payroll/getPayslip", async (i
         return rejectWithValue(error.response?.data || { message: error.message });
     }
 });
+
+export const recalculatePayroll = createAsyncThunk("payroll/recalculate", async (id, { rejectWithValue }) => {
+    try {
+        const res = await API.post(`payroll/${id}/recalculate`);
+        return res.data.payroll;
+    } catch (error) {
+        return rejectWithValue(error.response?.data || { message: error.message });
+    }
+});

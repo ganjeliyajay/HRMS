@@ -5,7 +5,8 @@ import {
     getMyPayroll,
     getPayrollById,
     getPayslipDetails,
-    markPaymentStatus
+    markPaymentStatus,
+    recalculatePayroll
 } from "../controllers/payrollController.js";
 import { isAuth } from "../middleware/isAuth.js";
 import { isAdmin } from "../middleware/rbac.js";
@@ -23,5 +24,6 @@ payrollRoutes.post("/generate", isAuth, isAdmin, generatePayroll);
 payrollRoutes.get("/", isAuth, isAdmin, getAllPayroll);
 payrollRoutes.get("/:id", isAuth, isAdmin, getPayrollById);
 payrollRoutes.put("/:id/pay", isAuth, isAdmin, markPaymentStatus);
+payrollRoutes.post("/:id/recalculate", isAuth, isAdmin, recalculatePayroll);
 
 export default payrollRoutes;
