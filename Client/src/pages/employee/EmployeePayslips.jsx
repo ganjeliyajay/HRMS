@@ -12,7 +12,7 @@ import {
     RefreshCw,
     Search
 } from "lucide-react";
-import { getMyPayroll, getPayslipDetails } from "../../store/payroll/payrollThunk";
+import { getMyPayroll, getPayslipDetails } from "../../store/payroll/PayrollThunk";
 import { downloadPayslipPDF } from "../../utils/pdfGenerator";
 import Pagination from "../../components/common/Pagination";
 

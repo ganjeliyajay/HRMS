@@ -12,7 +12,7 @@ import {
     waivePenalty,
     getLatePolicy,
     updateLatePolicy
-} from './attendanceThunk'
+} from './AttendanceThunk'
 
 const AttendanceSlice = createSlice({
     name: "attendance",
