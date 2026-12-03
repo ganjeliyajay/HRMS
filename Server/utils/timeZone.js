@@ -14,13 +14,12 @@ export const getISTDateString = (dateInput = new Date()) => {
         year: "numeric",
         month: "2-digit",
         day: "2-digit"
-    }).format(d); // YYYY-MM-DD
+    }).format(d);
 };
 
 export const getISTStartOfDay = (dateInput = new Date()) => {
     const dateStr = getISTDateString(dateInput);
     if (!dateStr) return null;
-    // Return start of day corresponding to 00:00:00 in IST (which is -5:30 in UTC)
     return new Date(`${dateStr}T00:00:00.000+05:30`);
 };
 
@@ -84,7 +83,6 @@ export const isValidCalendarDate = (year, month, day) => {
     if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return false;
     if (m < 1 || m > 12 || d < 1 || d > 31) return false;
     
-    // Check days in month
     const isLeap = (y % 4 === 0 && y % 100 !== 0) || (y % 400 === 0);
     const daysInMonth = [31, isLeap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
     return d <= daysInMonth[m - 1];
@@ -106,7 +104,6 @@ export const normalizeToISTMidnight = (dateInput) => {
     if (!dateInput) return null;
     if (typeof dateInput === "string") {
         const trimmed = dateInput.trim();
-        // If it's a date-only string YYYY-MM-DD
         if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
             const [y, m, d] = trimmed.split("-").map(Number);
             if (!isValidCalendarDate(y, m, d)) return null;

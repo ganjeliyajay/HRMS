@@ -29,12 +29,12 @@ const createAdmin = async () => {
         if (!isMatch) {
           admin.password = await bcrypt.hash(adminPassword, 10);
           await admin.save();
-          console.log(`ℹ️ System admin password synchronized for demo.`);
+          console.log(` System admin password synchronized for demo.`);
         } else {
-          console.log("ℹ️ System admin account verified.");
+          console.log(" System admin account verified.");
         }
       } else {
-        console.log("ℹ️ System admin account verified.");
+        console.log(" System admin account verified.");
       }
       return;
     }
@@ -49,7 +49,7 @@ const createAdmin = async () => {
     });
 
     if (isProduction) {
-      console.log(`✅ Production Admin account initialized for: ${adminEmail}`);
+      console.log(` Production Admin account initialized for: ${adminEmail}`);
     } else {
       console.log(`[DEV SEED] Admin account initialized for development: ${adminEmail}`);
     }

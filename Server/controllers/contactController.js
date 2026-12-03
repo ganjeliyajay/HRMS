@@ -39,7 +39,6 @@ export const submitContactMessage = async (req, res, next) => {
         const normalizedMessage = message.trim();
         const normalizedName = name.trim();
 
-        // Check for accidental duplicate submission in the last 60 seconds
         const sixtySecondsAgo = new Date(Date.now() - 60 * 1000);
         const existingRecent = await ContactMessage.findOne({
             email: normalizedEmail,

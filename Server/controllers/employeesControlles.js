@@ -101,7 +101,6 @@ export const addEmployees = async (req, res) => {
     let useTransaction = false;
 
     try {
-        // Check if database supports replica set transactions
         let isReplicaSet = false;
         try {
             const topologyType = mongoose.connection?.client?.topology?.description?.type;
@@ -271,7 +270,6 @@ export const addEmployees = async (req, res) => {
         if (useTransaction && session) {
             try { await session.abortTransaction(); } catch (e) {}
         }
-        // Compensating rollback for standalone MongoDB
         if (savedSalary?._id) await Salary.findByIdAndDelete(savedSalary._id);
         if (newEmployee?._id) await Employee.findByIdAndDelete(newEmployee._id);
         if (savedUser?._id) await User.findByIdAndDelete(savedUser._id);
@@ -302,7 +300,6 @@ export const getEmployees = async (req, res) => {
             .sort({ createdAt: -1 })
             .lean();
 
-        // Clean out any orphaned records if user document was missing
         employees = employees.filter(emp => emp.userId);
 
         if (search) {
@@ -350,7 +347,6 @@ export const getEmployee = async (req, res) => {
             });
         }
 
-        // Phase 3.1: Non-admins can only view their own employee profile
         if (req.user && req.user.role !== "admin") {
             if (!employee.userId || employee.userId._id.toString() !== req.user._id.toString()) {
                 return res.status(403).json({

@@ -13,13 +13,10 @@ import { isAdmin } from "../middleware/rbac.js";
 
 const payrollRoutes = Router();
 
-// Employee payroll / payslips
 payrollRoutes.get("/my", isAuth, getMyPayroll);
 
-// Payslip detail (both employee and admin can view)
 payrollRoutes.get("/:id/payslip", isAuth, getPayslipDetails);
 
-// Admin payroll management
 payrollRoutes.post("/generate", isAuth, isAdmin, generatePayroll);
 payrollRoutes.get("/", isAuth, isAdmin, getAllPayroll);
 payrollRoutes.get("/:id", isAuth, isAdmin, getPayrollById);

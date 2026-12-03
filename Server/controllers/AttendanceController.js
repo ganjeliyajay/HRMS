@@ -92,7 +92,6 @@ export const reconcileMonthlyLatePenalties = async (employeeId, month, year) => 
         reconciledPenalties.push(pen);
     }
 
-    // 3. Clean up / reverse any un-deducted penalty records whose attendance is no longer 'late' or was removed
     await LatePenalty.deleteMany({
         employeeId,
         month,
@@ -146,7 +145,6 @@ export const recordLatePenaltyIfApplicable = async (employeeIdOrAttendance, mayb
         const isExceeding = penalty.isExceedingGrace;
         const isMonetary = policy.penaltyType === "monetary_deduction" && Number(policy.penaltyAmount) > 0;
 
-        // Employee Notification (idempotent, only dispatch once per incident)
         try {
             const emp = await Employee.findById(employeeId).select("userId employeeId");
             if (emp && emp.userId) {
@@ -191,12 +189,10 @@ export const recordLatePenaltyIfApplicable = async (employeeIdOrAttendance, mayb
                 }
             }
         } catch {
-            // Notification dispatch is non-blocking
         }
 
         return penalty;
     } catch {
-        // non-blocking
         return null;
     }
 };
@@ -382,7 +378,6 @@ export const getAllAttendance = async (req, res) => {
             .sort({ date: -1 })
             .lean();
 
-        // Filter out orphaned records if any
         records = records.filter(r => r.employeeId && r.employeeId.userId);
 
         if (department && department !== "All") {
@@ -438,10 +433,6 @@ export const getAttendanceByEmployee = async (req, res) => {
     }
 };
 
-// ==========================================
-// LATE CHECK-IN TRACKING & PENALTY SYSTEM
-// ==========================================
-
 export const calculateEmployeeLateSummary = async (employeeId, requestedMonth = null, requestedYear = null) => {
     const now = new Date();
     const istCurrent = getISTMonthAndYear(now);
@@ -453,7 +444,6 @@ export const calculateEmployeeLateSummary = async (employeeId, requestedMonth = 
     const startOfMonth = new Date(`${year}-${monthStr}-01T00:00:00.000+05:30`);
     const endOfMonth = new Date(`${year}-${monthStr}-${String(lastDayOfMonth).padStart(2, "0")}T23:59:59.999+05:30`);
 
-    // Fetch monthly attendance records
     const monthlyRecords = await Attendance.find({
         employeeId,
         date: { $gte: startOfMonth, $lte: endOfMonth }
@@ -464,7 +454,6 @@ export const calculateEmployeeLateSummary = async (employeeId, requestedMonth = 
     const halfDayCount = monthlyRecords.filter(a => a.status === "half_day").length;
     const absentCount = monthlyRecords.filter(a => a.status === "absent").length;
 
-    // Fetch policy
     let policy = await LatePolicy.findOne({ isActive: true });
     if (!policy) {
         policy = await LatePolicy.create({});
@@ -473,7 +462,6 @@ export const calculateEmployeeLateSummary = async (employeeId, requestedMonth = 
     const allowedGraceLimit = policy.monthlyGraceLimit ?? 3;
     const remainingGrace = Math.max(0, allowedGraceLimit - lateCount);
 
-    // Fetch penalties
     const penalties = await LatePenalty.find({
         employeeId,
         month,
@@ -621,25 +609,20 @@ export const getAdminLateTracking = async (req, res) => {
         const startOfMonth = new Date(`${year}-${monthStr}-01T00:00:00.000+05:30`);
         const endOfMonth = new Date(`${year}-${monthStr}-${String(lastDayOfMonth).padStart(2, "0")}T23:59:59.999+05:30`);
 
-        // Fetch policy
         let policy = await LatePolicy.findOne({ isActive: true });
         if (!policy) {
             policy = await LatePolicy.create({});
         }
         const allowedGraceLimit = policy.monthlyGraceLimit ?? 3;
 
-        // Fetch all active employees
         const employees = await Employee.find({ status: { $ne: "Terminated" } })
             .populate("userId", "name email profileImage")
             .populate("department", "dep_name")
             .lean();
 
-        // Fetch all attendance for this month
         const allMonthlyAttendance = await Attendance.find({
             date: { $gte: startOfMonth, $lte: endOfMonth }
         }).lean();
-
-        // Fetch all penalties for this month
         const allMonthlyPenalties = await LatePenalty.find({
             month,
             year
@@ -680,7 +663,6 @@ export const getAdminLateTracking = async (req, res) => {
             };
         });
 
-        // Compute organization-wide aggregate metrics
         const totalEmployeesExceeding = employeeSummaries.filter(e => e.lateCount > allowedGraceLimit).length;
         const totalPenaltiesGenerated = allMonthlyPenalties.filter(p => p.isExceedingGrace).length;
         const totalPendingPenaltyAmount = allMonthlyPenalties
@@ -877,16 +859,7 @@ export const getLatePolicy = async (req, res) => {
 
 export const updateLatePolicy = async (req, res) => {
     try {
-        const {
-            workStartTime,
-            graceCheckInTime,
-            monthlyGraceLimit,
-            penaltyType,
-            penaltyAmount,
-            description,
-            isActive
-        } = req.body;
-
+        const { workStartTime, graceCheckInTime, monthlyGraceLimit, penaltyType, penaltyAmount, description, isActive } = req.body;
         let policy = await LatePolicy.findOne({ isActive: true });
         if (!policy) {
             policy = new LatePolicy({});
@@ -925,14 +898,13 @@ export const updateLatePolicy = async (req, res) => {
             policy.penaltyAmount = amt;
         }
 
-        // Strict monetary policy validation: monetary deduction requires a positive amount (> 0)
         const effectiveType = penaltyType !== undefined ? penaltyType : policy.penaltyType;
         if (effectiveType === "monetary_deduction") {
             const effectiveAmount = penaltyAmount !== undefined ? Number(penaltyAmount) : policy.penaltyAmount;
             if (isNaN(effectiveAmount) || effectiveAmount <= 0) {
                 return res.status(400).json({
                     success: false,
-                    message: "When monetary deduction is selected, a valid positive penalty amount (> ₹0) is required."
+                    message: "When monetary deduction is selected, a valid positive penalty amount is required."
                 });
             }
         }

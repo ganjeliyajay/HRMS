@@ -12,12 +12,10 @@ export const getAdminDashboardStats = async (req, res) => {
         const startOfDay = getISTStartOfDay();
         const endOfDay = getISTEndOfDay();
 
-        // 1. Total Active Employees and Total Departments (exclude terminated staff from active count)
         const totalEmployees = await Employee.countDocuments({ status: { $ne: "Terminated" } });
         const totalAllEmployees = await Employee.countDocuments();
         const totalDepartments = await Department.countDocuments();
 
-        // 2. Today's Attendance breakdown in IST
         const todayAttendanceRecords = await Attendance.find({
             date: { $gte: startOfDay, $lte: endOfDay }
         }).lean();
@@ -35,17 +33,12 @@ export const getAdminDashboardStats = async (req, res) => {
         const markedCount = todayPresent + todayLate + todayHalfDay;
         const todayAbsent = Math.max(0, totalEmployees - markedCount);
 
-        // 3. Pending leaves
         const pendingLeaves = await Leave.countDocuments({ status: "Pending" });
 
-        // 4. Monthly Payroll cost vs estimated commitments in IST period
         const now = new Date();
         const { year: currentYear, month: currentMonth } = getISTMonthAndYear(now);
 
-        const currentMonthPayrolls = await Payroll.find({
-            month: currentMonth,
-            year: currentYear
-        }).lean();
+        const currentMonthPayrolls = await Payroll.find({month: currentMonth, year: currentYear }).lean();
 
         const actualMonthlyPayroll = currentMonthPayrolls.reduce((sum, p) => sum + (p.netSalary || 0), 0);
         const hasGeneratedPayroll = currentMonthPayrolls.length > 0;
@@ -53,10 +46,8 @@ export const getAdminDashboardStats = async (req, res) => {
         const allActiveEmployees = await Employee.find({ status: { $ne: "Terminated" } }).select("salary").lean();
         const estimatedMonthlySalary = allActiveEmployees.reduce((sum, e) => sum + (e.salary || 0), 0);
 
-        // Phase 20: Do not silently mix generated payroll with estimated commitments
         const monthlyPayroll = actualMonthlyPayroll;
 
-        // 5. Recent employees (last 5)
         const recentEmployees = await Employee.find()
             .populate("userId", "name email role profileImage")
             .populate("department", "dep_name")
@@ -81,7 +72,6 @@ export const getAdminDashboardStats = async (req, res) => {
                 })
             }));
 
-        // 6. Upcoming Holidays
         const upcomingHolidays = await Holiday.find({
             date: { $gte: startOfDay }
         })
@@ -91,14 +81,12 @@ export const getAdminDashboardStats = async (req, res) => {
 
         const formattedHolidays = upcomingHolidays.map(h => formatHolidayItem(h));
 
-        // 7. Recent Announcements
         const recentAnnouncements = await Announcement.find()
             .sort({ createdAt: -1 })
             .limit(4)
             .lean();
 
-        // 8. Attendance Rate
-        const attendanceRate = totalEmployees > 0
+            const attendanceRate = totalEmployees > 0
             ? Math.round((markedCount / totalEmployees) * 100)
             : 100;
 

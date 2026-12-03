@@ -42,6 +42,14 @@ app.use(cors({
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
 }));
 
+//test
+app.get("/health", (req, res) => {
+    res.status(200).json({
+        success: true,
+        message: "HEMS HRMS API is running"
+    });
+});
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
