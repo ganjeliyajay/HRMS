@@ -1,5 +1,6 @@
 import { createAsyncThunk } from "@reduxjs/toolkit"
 import API from "../../services/axios"
+import { toThunkError } from "../../utils/thunkError"
 
 // Helper to convert object to FormData if needed
 const toFormData = (data) => {
@@ -23,7 +24,7 @@ export const addEmployees = createAsyncThunk(
       })
       return res.data
     } catch (error) {
-      return rejectWithValue(error.response?.data || { message: error.message })
+      return rejectWithValue(toThunkError(error))
     }
   },
 )
@@ -36,7 +37,7 @@ export const getEmployees = createAsyncThunk(
       console.log(res.data)
       return res.data.employees
     } catch (error) {
-      return rejectWithValue(error.response?.data || { message: error.message })
+      return rejectWithValue(toThunkError(error))
     }
   },
 )
@@ -48,7 +49,7 @@ export const getEmployee = createAsyncThunk(
       const res = await API.get(`employees/${id}`)
       return res.data.employee
     } catch (error) {
-      return rejectWithValue(error.response?.data || { message: error.message })
+      return rejectWithValue(toThunkError(error))
     }
   },
 )
@@ -63,7 +64,7 @@ export const updateEmployee = createAsyncThunk(
       })
       return res.data
     } catch (error) {
-      return rejectWithValue(error.response?.data || { message: error.message })
+      return rejectWithValue(toThunkError(error))
     }
   },
 )
@@ -75,7 +76,7 @@ export const deleteEmployee = createAsyncThunk(
       const res = await API.delete(`employees/${id}`)
       return { id, ...res.data }
     } catch (error) {
-      return rejectWithValue(error.response?.data || { message: error.message })
+      return rejectWithValue(toThunkError(error))
     }
   },
 )
@@ -87,7 +88,7 @@ export const getMyProfile = createAsyncThunk(
       const res = await API.get("employees/profile/me")
       return res.data.employee
     } catch (error) {
-      return rejectWithValue(error.response?.data || { message: error.message })
+      return rejectWithValue(toThunkError(error))
     }
   },
 )
@@ -102,7 +103,7 @@ export const updateMyProfile = createAsyncThunk(
       })
       return res.data
     } catch (error) {
-      return rejectWithValue(error.response?.data || { message: error.message })
+      return rejectWithValue(toThunkError(error))
     }
   },
 )
@@ -117,7 +118,7 @@ export const changeMyPassword = createAsyncThunk(
       })
       return res.data
     } catch (error) {
-      return rejectWithValue(error.response?.data || { message: error.message })
+      return rejectWithValue(toThunkError(error))
     }
   },
 )

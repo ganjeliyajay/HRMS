@@ -30,6 +30,7 @@ import {
 import { getEmployees } from '../../../store/employees/EmployeesThunk';
 import { getDepartment } from '../../../store/department/DepartmentThunk';
 import Pagination from '../../../components/common/Pagination';
+import UserAvatar from '../../../components/common/UserAvatar';
 
 const toISTDateString = (dateInput) => {
   if (!dateInput) return '';
@@ -306,9 +307,9 @@ const AttendanceDashboard = () => {
     const trackingList = adminLateTracking?.tracking || [];
     return trackingList.filter((item) => {
       const q = lateSearch.toLowerCase().trim();
-      const name = item.employee?.userId?.name || '';
+      const name = item.employee?.name || item.employee?.userId?.name || '';
       const empId = item.employee?.employeeId || '';
-      const dept = item.employee?.department?.dep_name || '';
+      const dept = item.employee?.department?.dep_name || item.employee?.department || '';
 
       return !q || name.toLowerCase().includes(q) || empId.toLowerCase().includes(q) || dept.toLowerCase().includes(q);
     });
@@ -326,21 +327,6 @@ const AttendanceDashboard = () => {
     day: 'numeric',
     timeZone: 'Asia/Kolkata'
   });
-
-  const getProfileImage = (profileImage) => {
-    if (!profileImage) return null;
-    const isFullUrl =
-      profileImage.startsWith('http://') ||
-      profileImage.startsWith('https://') ||
-      profileImage.startsWith('data:');
-
-    if (isFullUrl) return profileImage;
-    const apiImageBase =
-      import.meta.env.VITE_API_IMAGE ||
-      import.meta.env.VITE_API?.replace('/api', '') ||
-      '';
-    return `${apiImageBase}/${profileImage}`;
-  };
 
   // Handle Save Policy
   const handleSavePolicy = async (e) => {
@@ -656,17 +642,13 @@ const AttendanceDashboard = () => {
                         </td>
                         <td className="py-3.5 px-6">
                           <div className="flex items-center gap-2.5">
-                            {getProfileImage(data?.employeeId?.userId?.profileImage) ? (
-                              <img
-                                src={getProfileImage(data.employeeId.userId.profileImage)}
-                                alt={data?.employeeId?.userId?.name}
-                                className="w-8 h-8 rounded-full object-cover border border-gray-200"
-                              />
-                            ) : (
-                              <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center">
-                                {getInitials(data?.employeeId?.userId?.name)}
-                              </div>
-                            )}
+                            <UserAvatar
+                              src={data?.employeeId?.userId?.profileImage}
+                              name={data?.employeeId?.userId?.name || 'Staff'}
+                              className="w-8 h-8 rounded-full object-cover border border-gray-200 flex-shrink-0"
+                              fallbackClassName="w-8 h-8 rounded-full bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center flex-shrink-0"
+                              initialFallback={getInitials(data?.employeeId?.userId?.name)}
+                            />
                             <div>
                               <span className="text-sm font-bold text-gray-900 block leading-tight">
                                 {data?.employeeId?.userId?.name || 'Staff'}
@@ -886,9 +868,9 @@ const AttendanceDashboard = () => {
                   ) : (
                     paginatedLateTracking.map((item) => {
                       const emp = item.employee;
-                      const empName = emp?.userId?.name || 'Staff Member';
+                      const empName = emp?.name || emp?.userId?.name || 'Staff Member';
                       const empId = emp?.employeeId || 'EMP';
-                      const deptName = emp?.department?.dep_name || 'General';
+                      const deptName = emp?.department?.dep_name || emp?.department || 'General';
                       const isExceeded = item.lateCount > (latePolicy?.monthlyGraceLimit ?? 3);
 
                       return (

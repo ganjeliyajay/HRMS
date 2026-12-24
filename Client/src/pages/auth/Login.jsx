@@ -1,13 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { authLogin, verifyUser } from '../../store/auth/AuthThunk';
+import { authLogin } from '../../store/auth/AuthThunk';
+import { clearAuthError } from '../../store/auth/AuthSlice';
 import { useNavigate, Link } from 'react-router-dom';
 import { Eye, EyeOff, Lock, Mail, ArrowLeft, ShieldCheck, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 
 const Login = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
-    const { loading, error: reduxError, user } = useSelector(s => s.auth);
+    const { loading, error: reduxError, errorType, isNetworkError, sessionExpired, user } = useSelector(s => s.auth);
+    const preserveSessionExpiredOnMountRef = useRef(sessionExpired);
 
     const [data, setData] = useState({
         email: '',
@@ -28,23 +30,30 @@ const Login = () => {
     }, [user, navigate]);
 
     useEffect(() => {
-        // Initial token check only if user not already in redux
-        if (!user) {
-            dispatch(verifyUser());
+        if (!preserveSessionExpiredOnMountRef.current) {
+            dispatch(clearAuthError());
         }
-    }, [dispatch, user]);
+        return () => {
+            dispatch(clearAuthError());
+        };
+    }, [dispatch]);
 
     const handleChange = (e) => {
         const { name, value } = e.target;
         setData(prev => ({ ...prev, [name]: value }));
         if (localError) setLocalError('');
+        if (reduxError) dispatch(clearAuthError());
     };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         setLocalError('');
+        if (reduxError) {
+            dispatch(clearAuthError());
+        }
 
-        if (!data.email.trim()) {
+        const trimmedEmail = data.email.trim();
+        if (!trimmedEmail) {
             setLocalError('Please enter your company email address.');
             return;
         }
@@ -55,9 +64,9 @@ const Login = () => {
 
         try {
             setSubmitting(true);
-            const res = await dispatch(authLogin(data)).unwrap();
-            if (res.success) {
-                if (res.user?.role === 'admin') {
+            const res = await dispatch(authLogin({ email: trimmedEmail, password: data.password })).unwrap();
+            if (res?.success && res?.user) {
+                if (res.user.role === 'admin') {
                     navigate('/admin-dashboard', { replace: true });
                 } else {
                     navigate('/employee-dashboard', { replace: true });
@@ -71,6 +80,12 @@ const Login = () => {
     };
 
     const activeError = localError || reduxError;
+    const isClientOnlyError = Boolean(localError) && !reduxError;
+    const errorHeading = !isClientOnlyError && (isNetworkError || errorType === 'network')
+        ? 'Connection Error'
+        : !isClientOnlyError && errorType === 'server'
+            ? 'Server Error'
+            : 'Authentication Notice';
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 flex items-center justify-center p-4 sm:p-6 lg:p-8 relative overflow-hidden">
@@ -154,13 +169,13 @@ const Login = () => {
                         <div className="mb-6 p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-start gap-3 animate-fadeIn">
                             <AlertCircle size={18} className="shrink-0 text-rose-400 mt-0.5" />
                             <div className="flex-1">
-                                <span className="font-semibold block mb-0.5">Authentication Notice</span>
+                                <span className="font-semibold block mb-0.5">{errorHeading}</span>
                                 <span>{activeError}</span>
                             </div>
                         </div>
                     )}
 
-                    <form onSubmit={handleSubmit} className="space-y-4">
+                    <form onSubmit={handleSubmit} noValidate className="space-y-4">
                         <div>
                             <label
                                 htmlFor="login-email"

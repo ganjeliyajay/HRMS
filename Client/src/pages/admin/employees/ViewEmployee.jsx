@@ -18,11 +18,27 @@ import {
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import { getEmployee } from '../../../store/employees/EmployeesThunk';
+import { resolveProfileImageUrl } from '../../../utils/imageUrl';
+
+const InfoCard = ({ icon, iconClass, label, children }) => (
+    <div className="flex items-center gap-3 rounded-xl border border-gray-100/60 bg-gray-50/50 p-3">
+        <div className={`rounded-lg p-2 ${iconClass}`}>
+            {React.createElement(icon, { size: 16 })}
+        </div>
+        <div className="min-w-0">
+            <span className="block text-[9px] font-bold uppercase tracking-wider text-gray-400">
+                {label}
+            </span>
+            <span className="block text-xs font-semibold text-gray-700">
+                {children}
+            </span>
+        </div>
+    </div>
+);
 
 const ViewEmloyee = () => {
     const { id } = useParams();
     const navigate = useNavigate();
-    const API = import.meta.env.VITE_API_IMAGE;
     const dispatch = useDispatch();
 
     const { emp_loading, singleEmployee } = useSelector(
@@ -50,10 +66,7 @@ const ViewEmloyee = () => {
     const employeeName = singleEmployee?.userId?.name?.trim() || 'Employee';
     const employeeInitial = employeeName.charAt(0).toUpperCase();
     const profileImage = singleEmployee?.userId?.profileImage;
-    const imageSrc =
-        profileImage && API
-            ? `${API.replace(/\/$/, '')}/${profileImage.replace(/^\//, '')}`
-            : profileImage || '';
+    const imageSrc = resolveProfileImageUrl(profileImage) || '';
 
     const formatDate = (value) => {
         if (!value) return 'N/A';
@@ -96,22 +109,6 @@ const ViewEmloyee = () => {
             </div>
         );
     }
-
-    const InfoCard = ({ icon: Icon, iconClass, label, children }) => (
-        <div className="flex items-center gap-3 rounded-xl border border-gray-100/60 bg-gray-50/50 p-3">
-            <div className={`rounded-lg p-2 ${iconClass}`}>
-                <Icon size={16} />
-            </div>
-            <div className="min-w-0">
-                <span className="block text-[9px] font-bold uppercase tracking-wider text-gray-400">
-                    {label}
-                </span>
-                <span className="block text-xs font-semibold text-gray-700">
-                    {children}
-                </span>
-            </div>
-        </div>
-    );
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">

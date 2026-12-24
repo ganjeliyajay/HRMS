@@ -23,8 +23,12 @@ const EditDepartment = () => {
     dep_description: ''
   });
 
+  const [formError, setFormError] = useState('');
+
   useEffect(() => {
-    dispatch(getDepartmentById(id)).unwrap()
+    dispatch(getDepartmentById(id)).unwrap().catch((err) => {
+      setFormError(err?.message || 'Failed to load department details.');
+    });
   }, [dispatch, id])
 
   useEffect(() => {
@@ -39,14 +43,20 @@ const EditDepartment = () => {
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+    if (formError) setFormError('');
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const data = await dispatch(updateDepartment({ id, formData })).unwrap()
-    if (data.success) {
-      await dispatch(getDepartment()).unwrap()
-      navigate('/admin-dashboard/departments');
+    setFormError('');
+    try {
+      const data = await dispatch(updateDepartment({ id, formData })).unwrap()
+      if (data.success) {
+        await dispatch(getDepartment()).unwrap().catch(() => {});
+        navigate('/admin-dashboard/departments');
+      }
+    } catch (err) {
+      setFormError(err?.message || 'Failed to update department.');
     }
   };
 
@@ -87,6 +97,11 @@ const EditDepartment = () => {
 
         {/* Card Form */}
         <form onSubmit={handleSubmit} className="p-6 md:p-8 space-y-6">
+          {formError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
+              {formError}
+            </div>
+          )}
           {/* Department Name */}
           <div className="space-y-2">
             <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider">

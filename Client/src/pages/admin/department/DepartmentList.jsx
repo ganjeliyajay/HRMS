@@ -38,8 +38,8 @@ const DepartmentList = () => {
       : 0;
 
   useEffect(() => {
-    dispatch(getDepartment()).unwrap()
-    dispatch(getEmployees()).unwrap()
+    dispatch(getDepartment()).unwrap().catch(() => {});
+    dispatch(getEmployees()).unwrap().catch(() => {});
   }, [dispatch])
 
 
@@ -47,18 +47,24 @@ const DepartmentList = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [selectedDeptId, setSelectedDeptId] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
 
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
   const handleDeleteDepartment = async () => {
-    await dispatch(deleteDepartment(selectedDeptId)).unwrap();
-
-    await dispatch(getDepartment()).unwrap();
-
-    setIsDeleteModalOpen(false);
-    setSelectedDeptId(null);
+    try {
+      setDeleteError('');
+      await dispatch(deleteDepartment(selectedDeptId)).unwrap();
+      await dispatch(getDepartment()).unwrap();
+      setIsDeleteModalOpen(false);
+      setSelectedDeptId(null);
+    } catch (err) {
+      setDeleteError(err?.message || 'Unable to delete department.');
+      setIsDeleteModalOpen(false);
+      setSelectedDeptId(null);
+    }
   };
 
 
@@ -104,6 +110,19 @@ const DepartmentList = () => {
           </button>
         </div>
       </header>
+
+      {deleteError && (
+        <div className="mb-4 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          <span>{deleteError}</span>
+          <button
+            type="button"
+            onClick={() => setDeleteError(null)}
+            className="ml-4 rounded-lg px-2 py-1 text-xs font-bold text-red-700 hover:bg-red-100"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* ========================================================================= */}
       {/* STATS OVERVIEW SECTION */}

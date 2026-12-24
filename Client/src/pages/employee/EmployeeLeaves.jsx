@@ -91,7 +91,6 @@ const EmployeeLeaves = () => {
   const monthlyEntitlement = monthlyLeave.monthlyEntitlement ?? Number((annualTotal / 12).toFixed(1));
   const monthlyUsed = monthlyLeave.used ?? 0;
   const monthlyRemaining = monthlyLeave.remaining ?? Math.max(0, Number((monthlyEntitlement - monthlyUsed).toFixed(1)));
-  const monthlyPendingDays = monthlyLeave.pendingDays ?? 0;
   const isMonthExhausted = monthlyLeave.isExhausted ?? (monthlyUsed >= monthlyEntitlement);
 
   // Calculate live requested day count

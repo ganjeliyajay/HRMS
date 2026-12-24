@@ -8,6 +8,7 @@ import {
     Shield,
     Upload,
     CheckCircle,
+    AlertCircle,
     Mail,
     Lock,
     Phone,
@@ -20,6 +21,7 @@ import {
 import { useDispatch, useSelector } from 'react-redux';
 import { getDepartment } from '../../../store/department/DepartmentThunk';
 import { addEmployees } from '../../../store/employees/EmployeesThunk';
+import { validateImageFile } from '../../../utils/imageUrl';
 
 const AddEmployees = () => {
     const navigate = useNavigate();
@@ -29,8 +31,8 @@ const AddEmployees = () => {
 
     //find Department
     useEffect(() => {
-        dispatch(getDepartment()).unwrap()
-    }, [dispatch])
+        dispatch(getDepartment()).unwrap().catch(() => {});
+    }, [dispatch]);
 
     // Navigation Toast
     const [toast, setToast] = useState(null);
@@ -69,14 +71,29 @@ const AddEmployees = () => {
     const [imagePreview, setImagePreview] = useState(null);
     const [isSaving, setIsSaving] = useState(false);
 
+    useEffect(() => {
+        return () => {
+            if (imagePreview?.startsWith('blob:')) {
+                URL.revokeObjectURL(imagePreview);
+            }
+        };
+    }, [imagePreview]);
+
     const handleInputChange = (e) => {
         const { name, value, files } = e.target;
         if (name === "profileImage") {
-            const file = files[0];
-            setFormData((prev) => ({ ...prev, profileImage: file }));
-            if (file) {
-                setImagePreview(URL.createObjectURL(file));
+            const file = files?.[0];
+            if (!file) return;
+
+            const validation = validateImageFile(file);
+            if (!validation.valid) {
+                showNotification(validation.error, 'error');
+                e.target.value = '';
+                return;
             }
+
+            setFormData((prev) => ({ ...prev, profileImage: file }));
+            setImagePreview(URL.createObjectURL(file));
         }
         else {
             setFormData((prev) => ({ ...prev, [name]: value }));
@@ -107,7 +124,11 @@ const AddEmployees = () => {
             {/* ========================================== */}
             {toast && (
                 <div className="fixed bottom-5 right-5 z-50 animate-bounce flex items-center gap-3 bg-gray-900 text-white px-5 py-3.5 rounded-2xl shadow-xl border border-gray-800">
-                    <CheckCircle size={18} className="text-emerald-400" />
+                    {toast.type === 'error' ? (
+                        <AlertCircle size={18} className="text-red-400" />
+                    ) : (
+                        <CheckCircle size={18} className="text-emerald-400" />
+                    )}
                     <span className="text-sm font-medium">{toast.message}</span>
                 </div>
             )}
@@ -179,7 +200,7 @@ const AddEmployees = () => {
                                             </p>
 
                                             <p className="text-xs text-gray-400">
-                                                PNG, JPG up to 2MB
+                                                JPG, PNG, WEBP up to 5MB
                                             </p>
                                         </div>
                                     </>
@@ -196,7 +217,7 @@ const AddEmployees = () => {
                                     id="image"
                                     type="file"
                                     name="profileImage"
-                                    accept="image/*"
+                                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                                     onChange={handleInputChange}
                                     className="hidden"
                                 />
@@ -363,6 +384,7 @@ const AddEmployees = () => {
                                     value={formData.department}
                                     onChange={handleInputChange}
                                     name="department"
+                                    required
                                     className="w-full px-3.5 py-2 bg-gray-50 border border-gray-200 focus:bg-white rounded-xl focus:outline-none focus:ring-1 focus:ring-blue-600 focus:border-blue-600 text-sm font-medium text-gray-700 transition-all cursor-pointer"
                                 >
                                     <option value="">Select Department</option>
@@ -378,6 +400,7 @@ const AddEmployees = () => {
                                 <input
                                     type="text"
                                     name="designation"
+                                    required
                                     placeholder="e.g. Senior Software Engineer"
                                     value={formData.designation}
                                     onChange={handleInputChange}
@@ -407,6 +430,8 @@ const AddEmployees = () => {
                                     <input
                                         type="number"
                                         name="salary"
+                                        required
+                                        min="0"
                                         placeholder="e.g. 75000"
                                         value={formData.salary}
                                         onChange={handleInputChange}

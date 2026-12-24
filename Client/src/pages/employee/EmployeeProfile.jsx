@@ -2,9 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Briefcase, User, Edit3, Key, X, CheckCircle2, AlertCircle, Camera } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { changeMyPassword, getMyProfile, updateMyProfile } from '../../store/employees/EmployeesThunk';
+import { DEFAULT_AVATAR_URL, resolveProfileImageUrl, validateImageFile } from '../../utils/imageUrl';
 
 const EmployeeProfile = () => {
-    const IMAGE_API = import.meta.env.VITE_API_IMAGE;
     const dispatch = useDispatch();
 
     const { singleEmployee } = useSelector((state) => state.employee);
@@ -45,6 +45,14 @@ const EmployeeProfile = () => {
     }, [dispatch]);
 
     useEffect(() => {
+        return () => {
+            if (imagePreview?.startsWith('blob:')) {
+                URL.revokeObjectURL(imagePreview);
+            }
+        };
+    }, [imagePreview]);
+
+    useEffect(() => {
         if (singleEmployee?.userId) {
             setProfileData({
                 name: singleEmployee.userId.name || '',
@@ -56,12 +64,9 @@ const EmployeeProfile = () => {
                 country: singleEmployee.userId.country || '',
                 profileImage: null
             });
-            if (singleEmployee.userId.profileImage) {
-                const img = singleEmployee.userId.profileImage;
-                setImagePreview(img.startsWith('http') || img.startsWith('data:') ? img : `${IMAGE_API}/${img}`);
-            }
+            setImagePreview(resolveProfileImageUrl(singleEmployee.userId.profileImage));
         }
-    }, [singleEmployee, IMAGE_API]);
+    }, [singleEmployee]);
 
     const handleProfileSubmit = async (e) => {
         e.preventDefault();
@@ -118,7 +123,7 @@ const EmployeeProfile = () => {
         }
     };
 
-    const avatarUrl = imagePreview || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80';
+    const avatarUrl = imagePreview || DEFAULT_AVATAR_URL;
 
     return (
         <div className="p-4 sm:p-6 md:p-8 space-y-6 w-full">
@@ -147,6 +152,11 @@ const EmployeeProfile = () => {
                             <img
                                 src={avatarUrl}
                                 alt={singleEmployee?.userId?.name || 'Staff'}
+                                onError={() => {
+                                    if (imagePreview) {
+                                        setImagePreview(null);
+                                    }
+                                }}
                                 className="w-28 h-28 rounded-full border-4 border-white object-cover shadow-md z-10 bg-white"
                             />
                             <div className="pb-1">
@@ -374,16 +384,24 @@ const EmployeeProfile = () => {
                                 </label>
                                 <input
                                     type="file"
-                                    accept="image/*"
+                                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                                     onChange={(e) => {
-                                        const file = e.target.files[0];
-                                        if (file) {
-                                            setProfileData({ ...profileData, profileImage: file });
-                                            setImagePreview(URL.createObjectURL(file));
+                                        const file = e.target.files?.[0];
+                                        if (!file) return;
+
+                                        const validation = validateImageFile(file);
+                                        if (!validation.valid) {
+                                            showNotification(validation.error, 'error');
+                                            e.target.value = '';
+                                            return;
                                         }
+
+                                        setProfileData({ ...profileData, profileImage: file });
+                                        setImagePreview(URL.createObjectURL(file));
                                     }}
                                     className="w-full text-xs text-gray-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
                                 />
+                                <p className="text-[11px] text-gray-400 mt-1">JPG, PNG, WEBP up to 5MB</p>
                             </div>
 
                             <div className="flex items-center justify-end gap-3 pt-3 border-t border-gray-100">

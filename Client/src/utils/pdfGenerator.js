@@ -159,8 +159,10 @@ export const exportTableToCSV = (data, filename = "report.csv") => {
     }
 
     const csvBlob = new Blob([csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const objectUrl = URL.createObjectURL(csvBlob);
     const link = document.createElement("a");
-    link.href = URL.createObjectURL(csvBlob);
+    link.href = objectUrl;
     link.download = filename;
     link.click();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 100);
 };

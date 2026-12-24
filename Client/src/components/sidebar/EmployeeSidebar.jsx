@@ -18,6 +18,8 @@ import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { logout } from '../../store/auth/AuthThunk';
 import { useDispatch, useSelector } from 'react-redux';
 import { getEmployeeDashboard } from '../../store/dashboard/DashboardThunk';
+import UserAvatar from '../common/UserAvatar';
+import { DEFAULT_AVATAR_URL } from '../../utils/imageUrl';
 
 const EmployeeSidebar = () => {
     const dispatch = useDispatch();
@@ -70,10 +72,6 @@ const EmployeeSidebar = () => {
     const loggedHours = employeeStats?.loggedHoursThisMonth !== undefined
         ? `${employeeStats.loggedHoursThisMonth}h`
         : '0h';
-
-    const avatarUrl = user?.profileImage
-        ? (user.profileImage.startsWith('http') ? user.profileImage : `${import.meta.env.VITE_API_IMAGE || 'http://localhost:4040/uploads'}/${user.profileImage}`)
-        : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80';
 
     const filteredItems = menuItems.filter(item =>
         item.name.toLowerCase().includes(searchQuery.toLowerCase())
@@ -181,9 +179,10 @@ const EmployeeSidebar = () => {
                 </nav>
                 <div className="p-4 border-t border-gray-150 bg-gray-50/50">
                     <div className="flex items-center gap-3 p-1">
-                        <img
-                            src={avatarUrl}
-                            alt={user?.name || 'User'}
+                        <UserAvatar
+                            src={user?.profileImage}
+                            name={user?.name || 'User'}
+                            fallbackImageUrl={DEFAULT_AVATAR_URL}
                             className="w-10 h-10 rounded-full object-cover border border-gray-200"
                         />
                         <div className="flex flex-col min-w-0">

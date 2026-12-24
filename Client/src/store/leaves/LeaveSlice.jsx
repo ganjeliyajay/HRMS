@@ -12,6 +12,7 @@ import {
     rejectLeave,
     updateLeavePolicy
 } from "./LeaveThunk";
+import { logout } from "../auth/AuthThunk";
 
 const initialState = {
     leaves: [],
@@ -70,29 +71,60 @@ const leaveSlice = createSlice({
         });
 
         // applyLeave
+        builder.addCase(applyLeave.pending, (state) => {
+            state.error = null;
+        });
         builder.addCase(applyLeave.fulfilled, (state, action) => {
-            if (action.payload?.leave) {
-                state.myLeaves.unshift(action.payload.leave);
-                state.leaveBalance.pending += 1;
+            const created = action.payload?.leave;
+            if (created) {
+                state.myLeaves.unshift(created);
+                const days = Number(created.totalDays) || 0;
+                if (state.leaveBalance?.annual) {
+                    state.leaveBalance.annual.pending = (state.leaveBalance.annual.pending || 0) + 1;
+                    state.leaveBalance.annual.pendingDays = (state.leaveBalance.annual.pendingDays || 0) + days;
+                }
+                state.leaveBalance.pending = (state.leaveBalance.pending || 0) + 1;
             }
+        });
+        builder.addCase(applyLeave.rejected, (state, action) => {
+            state.loading = false;
+            state.error = action.payload?.message || "Failed to apply for leave";
         });
 
         // approveLeave
         builder.addCase(approveLeave.fulfilled, (state, action) => {
             const updated = action.payload;
-            state.leaves = state.leaves.map(l => l._id === updated._id ? { ...l, ...updated } : l);
+            if (updated?._id) {
+                state.leaves = state.leaves.map(l => l._id === updated._id ? { ...l, ...updated } : l);
+            }
+        });
+        builder.addCase(approveLeave.rejected, (state, action) => {
+            state.loading = false;
+            state.error = action.payload?.message || "Failed to approve leave";
         });
 
         // rejectLeave
         builder.addCase(rejectLeave.fulfilled, (state, action) => {
             const updated = action.payload;
-            state.leaves = state.leaves.map(l => l._id === updated._id ? { ...l, ...updated } : l);
+            if (updated?._id) {
+                state.leaves = state.leaves.map(l => l._id === updated._id ? { ...l, ...updated } : l);
+            }
+        });
+        builder.addCase(rejectLeave.rejected, (state, action) => {
+            state.loading = false;
+            state.error = action.payload?.message || "Failed to reject leave";
         });
 
         // cancelLeave
         builder.addCase(cancelLeave.fulfilled, (state, action) => {
-            const { id } = action.payload;
-            state.myLeaves = state.myLeaves.map(l => l._id === id ? { ...l, status: "Cancelled" } : l);
+            const { id } = action.payload || {};
+            if (id) {
+                state.myLeaves = state.myLeaves.map(l => l._id === id ? { ...l, status: "Cancelled" } : l);
+            }
+        });
+        builder.addCase(cancelLeave.rejected, (state, action) => {
+            state.loading = false;
+            state.error = action.payload?.message || "Failed to cancel leave";
         });
 
         // getLeaveBalance
@@ -100,6 +132,10 @@ const leaveSlice = createSlice({
             if (action.payload) {
                 state.leaveBalance = action.payload;
             }
+        });
+        builder.addCase(getLeaveBalance.rejected, (state, action) => {
+            state.loading = false;
+            state.error = action.payload?.message || "Failed to fetch leave balance";
         });
 
         // getLeavePolicy
@@ -111,6 +147,10 @@ const leaveSlice = createSlice({
         builder.addCase(updateLeavePolicy.fulfilled, (state, action) => {
             state.leavePolicy = action.payload;
         });
+        builder.addCase(updateLeavePolicy.rejected, (state, action) => {
+            state.loading = false;
+            state.error = action.payload?.message || "Failed to update leave policy";
+        });
 
         // getMyExcessLeaveSummary
         builder.addCase(getMyExcessLeaveSummary.fulfilled, (state, action) => {
@@ -121,6 +161,8 @@ const leaveSlice = createSlice({
         builder.addCase(getAdminExcessLeaveSummary.fulfilled, (state, action) => {
             state.adminExcessLeave = action.payload;
         });
+
+        builder.addCase(logout.fulfilled, () => initialState);
     }
 });
 

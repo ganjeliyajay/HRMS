@@ -13,21 +13,24 @@ import {
     getLatePolicy,
     updateLatePolicy
 } from './AttendanceThunk'
+import { logout } from '../auth/AuthThunk';
+
+const initialState = {
+    att_loading: false,
+    att_error: null,
+    attendance: [],
+    myAttendance: [],
+    employeeAttendance: [],
+    myLateSummary: null,
+    myLatePenalties: null,
+    adminLateTracking: null,
+    adminLatePenalties: null,
+    latePolicy: null
+};
 
 const AttendanceSlice = createSlice({
     name: "attendance",
-    initialState: {
-        att_loading: false,
-        att_error: null,
-        attendance: [],
-        myAttendance: [],
-        employeeAttendance: [],
-        myLateSummary: null,
-        myLatePenalties: null,
-        adminLateTracking: null,
-        adminLatePenalties: null,
-        latePolicy: null
-    },
+    initialState,
     reducers: {},
     extraReducers: (builder) => {
         builder
@@ -147,7 +150,12 @@ const AttendanceSlice = createSlice({
             // updateLatePolicy
             .addCase(updateLatePolicy.fulfilled, (state, action) => {
                 state.latePolicy = action.payload;
-            });
+            })
+            .addCase(updateLatePolicy.rejected, (state, action) => {
+                state.att_error = action.payload;
+            })
+
+            .addCase(logout.fulfilled, () => initialState);
     }
 })
 

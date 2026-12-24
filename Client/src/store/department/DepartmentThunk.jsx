@@ -1,5 +1,6 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import API from "../../services/axios";
+import { toThunkError } from "../../utils/thunkError";
 
 export const addDepartment = createAsyncThunk('add_dep', async ({ formData }, { rejectWithValue }) => {
     try {
@@ -7,7 +8,7 @@ export const addDepartment = createAsyncThunk('add_dep', async ({ formData }, { 
         
         return res.data
     } catch (error) {
-        return rejectWithValue(error.response?.data || { message: error.message })
+        return rejectWithValue(toThunkError(error))
     }
 })
 
@@ -16,7 +17,7 @@ export const getDepartment = createAsyncThunk('get', async (_, { rejectWithValue
         const res = await API.get(`department`)
         return res.data.department
     } catch (error) {
-        return rejectWithValue(error.response?.data || { message: error.message })
+        return rejectWithValue(toThunkError(error))
     }
 })
 
@@ -25,7 +26,7 @@ export const getDepartmentById = createAsyncThunk('getDepartmentByID', async (id
         const res = await API.get(`department/${id}`)
         return res.data.department
     } catch (error) {
-        return rejectWithValue(error.response?.data || { message: error.message })
+        return rejectWithValue(toThunkError(error))
     }
 })
 
@@ -34,7 +35,7 @@ export const updateDepartment = createAsyncThunk('update', async ({ id, formData
         const res = await API.put(`department/edit/${id}`, formData)
         return res.data
     } catch (error) {
-        return rejectWithValue(error.response?.data || { message: error.message })
+        return rejectWithValue(toThunkError(error))
     }
 })
 
@@ -43,7 +44,7 @@ export const deleteDepartment = createAsyncThunk('deleteDepartment', async (id, 
         const res = await API.delete(`department/delete/${id}`)
         return res.data
     } catch (error) {
-        return rejectWithValue(error.response?.data || { message: error.message })
+        return rejectWithValue(toThunkError(error))
 
     }
 })

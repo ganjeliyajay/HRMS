@@ -647,13 +647,14 @@ const HolidayManagement = () => {
       {/* Delete Confirmation Modal */}
       <DeleteModal
         isOpen={isDeleteOpen}
-        onClose={() => {
+        onCancel={() => {
           setIsDeleteOpen(false);
           setHolidayToDelete(null);
         }}
         onConfirm={handleDeleteConfirm}
+        loading={loading}
         title="Delete Holiday"
-        description={`Are you sure you want to remove '${holidayToDelete?.name}' from the corporate calendar? This will delete the entry permanently.`}
+        message={`Are you sure you want to remove '${holidayToDelete?.name}' from the corporate calendar? This will delete the entry permanently.`}
       />
     </div>
   );

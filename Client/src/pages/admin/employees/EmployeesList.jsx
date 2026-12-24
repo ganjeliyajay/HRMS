@@ -21,11 +21,11 @@ import { getDepartment } from '../../../store/department/DepartmentThunk';
 import { deleteEmployee, getEmployees } from '../../../store/employees/EmployeesThunk';
 import DeleteModal from '../../../components/common/DeleteModal';
 import Pagination from '../../../components/common/Pagination';
+import UserAvatar from '../../../components/common/UserAvatar';
 
 const EmployeesList = () => {
     const navigate = useNavigate();
     const dispatch = useDispatch()
-    const IMAGE_URL = import.meta.env.VITE_API_IMAGE
 
     const { employees, emp_loading } = useSelector(s => s.employee)
     const { department } = useSelector(s => s.department)
@@ -33,8 +33,8 @@ const EmployeesList = () => {
 
 
     useEffect(() => {
-        dispatch(getEmployees()).unwrap()
-        dispatch(getDepartment()).unwrap()
+        dispatch(getEmployees()).unwrap().catch(() => {});
+        dispatch(getDepartment()).unwrap().catch(() => {});
     }, [dispatch])
 
     // Layout View Mode (Table List or Card Grid)
@@ -69,7 +69,7 @@ const EmployeesList = () => {
             emp?.userId?.role?.toLowerCase().includes(searchQuery.toLowerCase()) ||
             emp?.userId?.email?.toLowerCase().includes(searchQuery.toLowerCase());
 
-        const matchesDept = filterDept === 'All' || emp.department.dep_name === filterDept;
+        const matchesDept = filterDept === 'All' || emp.department?.dep_name === filterDept;
         const matchesStatus = filterStatus === 'All' || emp.status === filterStatus;
 
         return matchesSearch && matchesDept && matchesStatus;
@@ -85,10 +85,9 @@ const EmployeesList = () => {
     const totalCount = employees.length;
     const activeCount = employees.filter(e => e.status === 'Active').length;
     const leaveCount = employees.filter(e => e.status === 'On Leave').length;
-    const averageSalary = 0
-    //  Math.round(
-    //     employees.reduce((acc, curr) => acc + Number(curr.salary.replace(/[^0-9]/g, '')), 0) / totalCount
-    // );
+    const averageSalary = totalCount > 0
+        ? Math.round(employees.reduce((acc, curr) => acc + (Number(curr.salary) || 0), 0) / totalCount)
+        : 0;
 
     const confirmDelete = async () => {
         try {
@@ -293,28 +292,12 @@ const EmployeesList = () => {
                                                 </td>
                                                 <td className="py-3.5 px-6">
                                                     <div className="flex items-center gap-3">
-                                                        {emp.userId?.profileImage ? (
-                                                            <img
-                                                                src={`${IMAGE_URL}/${emp.userId.profileImage}`}
-                                                                alt={emp.userId?.name || "Employee"}
-                                                                onError={(e) => {
-                                                                    const name = emp.userId?.name?.trim();
-                                                                    const initial = name ? name.charAt(0).toUpperCase() : "E";
-
-                                                                    const avatar = document.createElement("div");
-                                                                    avatar.className =
-                                                                        "w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm border border-gray-200 flex-shrink-0";
-                                                                    avatar.textContent = initial;
-
-                                                                    e.currentTarget.replaceWith(avatar);
-                                                                }}
-                                                                className="w-10 h-10 rounded-full object-cover border border-gray-250 flex-shrink-0"
-                                                            />
-                                                        ) : (
-                                                            <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm border border-gray-200 flex-shrink-0">
-                                                                {emp.userId?.name?.trim()?.charAt(0)?.toUpperCase() || "E"}
-                                                            </div>
-                                                        )}
+                                                        <UserAvatar
+                                                            src={emp.userId?.profileImage}
+                                                            name={emp.userId?.name || "Employee"}
+                                                            className="w-10 h-10 rounded-full object-cover border border-gray-250 flex-shrink-0"
+                                                            fallbackClassName="w-10 h-10 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm border border-gray-200 flex-shrink-0"
+                                                        />
 
                                                         <div className="flex flex-col min-w-0">
                                                             <span className="text-sm font-bold text-gray-900 leading-snug">
@@ -332,11 +315,11 @@ const EmployeesList = () => {
                                                         <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0">
                                                             <Building2 size={14} />
                                                         </div>
-                                                        <span className="text-sm font-semibold text-gray-700">{emp.department.dep_name}</span>
+                                                        <span className="text-sm font-semibold text-gray-700">{emp.department?.dep_name || 'Unassigned'}</span>
                                                     </div>
                                                 </td>
                                                 <td className="py-3.5 px-6">
-                                                    <span className="text-sm font-bold text-gray-800">{emp.userId.role}</span>
+                                                    <span className="text-sm font-bold text-gray-800">{emp.userId?.role || 'employee'}</span>
                                                 </td>
                                                 <td className="py-3.5 px-6 text-sm text-gray-500 font-semibold">
                                                     {emp.createdAt
@@ -409,18 +392,15 @@ const EmployeesList = () => {
                                             {/* Card Header Profile */}
                                             <div className="flex items-start justify-between gap-4">
                                                 <div className="flex items-center gap-3">
-                                                    <img
-                                                        src={
-                                                            emp.userId?.profileImage
-                                                                ? `${IMAGE_URL}/${emp.userId.profileImage}`
-                                                                : "/default-avatar.png"
-                                                        }
-                                                        alt={emp.userId.name}
-                                                        className="w-12 h-12 rounded-full object-cover border border-gray-200"
+                                                    <UserAvatar
+                                                        src={emp.userId?.profileImage}
+                                                        name={emp.userId?.name || "Employee"}
+                                                        className="w-12 h-12 rounded-full object-cover border border-gray-200 flex-shrink-0"
+                                                        fallbackClassName="w-12 h-12 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-base border border-gray-200 flex-shrink-0"
                                                     />
                                                     <div className="flex flex-col">
                                                         <span className="text-base font-bold text-gray-900 group-hover:text-blue-600 transition-colors leading-tight">
-                                                            {emp.userId.name}
+                                                            {emp.userId?.name || 'Unknown Employee'}
                                                         </span>
                                                         <span className="text-[10px] font-bold text-gray-400 font-mono mt-1">
                                                             {emp.employeeId}
@@ -439,7 +419,7 @@ const EmployeesList = () => {
                                             <div className="mt-5 space-y-2">
                                                 <div className="flex items-center gap-2 text-xs font-semibold text-gray-500">
                                                     <Building2 size={13} className="text-blue-600" />
-                                                    <span>{emp.department.dep_name} Dept</span>
+                                                    <span>{emp.department?.dep_name || 'Unassigned'} Dept</span>
                                                 </div>
                                                 <div className="flex items-center gap-2 text-xs font-bold text-gray-800">
                                                     <Briefcase size={13} className="text-gray-400" />
@@ -451,7 +431,7 @@ const EmployeesList = () => {
                                         {/* Actions & details panel */}
                                         <div className="mt-6 pt-4 border-t border-gray-100 flex items-center justify-between text-xs text-gray-400 font-semibold" onClick={(e) => e.stopPropagation()}>
                                             <span>
-                                                Joined: {new Date(emp.createAt).toLocaleDateString("en-GB")}
+                                                Joined: {emp.createdAt ? new Date(emp.createdAt).toLocaleDateString("en-GB") : "N/A"}
                                             </span>
                                             <div className="flex items-center gap-1">
                                                 <button

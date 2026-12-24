@@ -31,7 +31,9 @@ const ReportsDashboard = () => {
         const fetchDepts = async () => {
             try {
                 const res = await API.get('department');
-                if (res.data?.departments) {
+                if (Array.isArray(res.data?.department)) {
+                    setDepartments(res.data.department);
+                } else if (Array.isArray(res.data?.departments)) {
                     setDepartments(res.data.departments);
                 }
             } catch (err) {
@@ -167,7 +169,7 @@ const ReportsDashboard = () => {
                         >
                             <option value="All">All Departments</option>
                             {departments.map((d) => (
-                                <option key={d._id} value={d.dep_name || d._id}>
+                                <option key={d._id} value={d._id}>
                                     {d.dep_name}
                                 </option>
                             ))}

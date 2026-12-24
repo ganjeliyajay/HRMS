@@ -1,14 +1,17 @@
 import { createSlice } from "@reduxjs/toolkit";
-import { addEmployees, deleteEmployee, getEmployee, getEmployees, getMyProfile, updateEmployee } from "./EmployeesThunk"
+import { addEmployees, changeMyPassword, deleteEmployee, getEmployee, getEmployees, getMyProfile, updateEmployee, updateMyProfile } from "./EmployeesThunk"
+import { logout } from "../auth/AuthThunk";
+
+const initialState = {
+    emp_loading: false,
+    emp_error: null,
+    employees: [],
+    singleEmployee: null
+};
 
 const employeeSlice = createSlice({
     name: 'employee',
-    initialState: {
-        emp_loading: false,
-        emp_error: null,
-        employees: [],
-        singleEmployee: null
-    },
+    initialState,
     reducers: {},
     extraReducers: (builder) => {
         builder
@@ -95,6 +98,35 @@ const employeeSlice = createSlice({
                 state.emp_loading = false;
                 state.emp_error = action.payload;
             })
+
+            .addCase(updateMyProfile.pending, (state) => {
+                state.emp_loading = true;
+                state.emp_error = null;
+            })
+            .addCase(updateMyProfile.fulfilled, (state, action) => {
+                state.emp_loading = false;
+                if (action.payload?.employee) {
+                    state.singleEmployee = action.payload.employee;
+                }
+            })
+            .addCase(updateMyProfile.rejected, (state, action) => {
+                state.emp_loading = false;
+                state.emp_error = action.payload;
+            })
+
+            .addCase(changeMyPassword.pending, (state) => {
+                state.emp_loading = true;
+                state.emp_error = null;
+            })
+            .addCase(changeMyPassword.fulfilled, (state) => {
+                state.emp_loading = false;
+            })
+            .addCase(changeMyPassword.rejected, (state, action) => {
+                state.emp_loading = false;
+                state.emp_error = action.payload;
+            })
+
+            .addCase(logout.fulfilled, () => initialState)
 
     }
 })

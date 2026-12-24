@@ -7,6 +7,7 @@ import {
     markPaymentStatus,
     recalculatePayroll
 } from "./PayrollThunk";
+import { logout } from "../auth/AuthThunk";
 
 const initialState = {
     payrolls: [],
@@ -58,8 +59,13 @@ const payrollSlice = createSlice({
         });
         builder.addCase(generatePayroll.fulfilled, (state, action) => {
             state.loading = false;
-            if (action.payload?.generatedRecords?.length) {
-                state.payrolls = [...action.payload.generatedRecords, ...state.payrolls];
+            const incoming = action.payload?.generatedRecords || [];
+            if (incoming.length) {
+                const incomingMap = new Map(incoming.map((r) => [r._id, r]));
+                const existingUpdated = state.payrolls.map((p) => incomingMap.get(p._id) || p);
+                const existingIds = new Set(state.payrolls.map((p) => p._id));
+                const brandNew = incoming.filter((r) => !existingIds.has(r._id));
+                state.payrolls = [...brandNew, ...existingUpdated];
             }
         });
         builder.addCase(generatePayroll.rejected, (state, action) => {
@@ -90,6 +96,8 @@ const payrollSlice = createSlice({
         builder.addCase(getPayslipDetails.fulfilled, (state, action) => {
             state.selectedPayslip = action.payload;
         });
+
+        builder.addCase(logout.fulfilled, () => initialState);
     }
 });
 

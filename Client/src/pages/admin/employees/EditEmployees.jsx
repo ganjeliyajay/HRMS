@@ -14,18 +14,19 @@ import {
     Heart,
     UserCheck,
     CheckCircle2,
+    AlertCircle,
     Sparkles
 } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { getDepartment } from '../../../store/department/DepartmentThunk';
 import { getEmployee, updateEmployee } from '../../../store/employees/EmployeesThunk';
+import { resolveProfileImageUrl, validateImageFile } from '../../../utils/imageUrl';
 
 
 const EditEmployees = () => {
     const { id } = useParams();
     const navigate = useNavigate();
     const dispatch = useDispatch();
-    const API = import.meta.env.VITE_API_IMAGE
 
     // Fetch department list & employees list from store
     const { department } = useSelector(state => state.department || { department: [] });
@@ -33,8 +34,8 @@ const EditEmployees = () => {
 
 
     useEffect(() => {
-        dispatch(getEmployee(id)).unwrap()
-    }, [dispatch, id])
+        dispatch(getEmployee(id)).unwrap().catch(() => {});
+    }, [dispatch, id]);
 
     useEffect(() => {
         dispatch(getDepartment());
@@ -46,6 +47,7 @@ const EditEmployees = () => {
     const [formData, setFormData] = useState({
         name: '',
         email: '',
+        employeeId: '',
         dob: '',
         gender: '',
         maritalStatus: '',
@@ -60,8 +62,16 @@ const EditEmployees = () => {
     const [isSaving, setIsSaving] = useState(false);
     const [toast, setToast] = useState(null);
 
-    const showNotification = (message) => {
-        setToast(message);
+    useEffect(() => {
+        return () => {
+            if (imagePreview?.startsWith('blob:')) {
+                URL.revokeObjectURL(imagePreview);
+            }
+        };
+    }, [imagePreview]);
+
+    const showNotification = (message, type = 'success') => {
+        setToast({ message, type });
         setTimeout(() => setToast(null), 3000);
     };
 
@@ -85,28 +95,28 @@ const EditEmployees = () => {
                 state: activeEmployee.userId?.state || '',
                 zip: activeEmployee.userId?.zip || '',
                 country: activeEmployee.userId?.country || '',
-                profileImage: activeEmployee?.userId?.profileImage || ''
+                profileImage: null
             });
 
-            if (activeEmployee.userId?.profileImage) {
-                const img = activeEmployee.userId.profileImage;
-                if (img.startsWith('http://') || img.startsWith('https://') || img.startsWith('data:')) {
-                    setImagePreview(img);
-                } else {
-                    setImagePreview(`${API}/${img}`);
-                }
-            }
+            setImagePreview(resolveProfileImageUrl(activeEmployee.userId?.profileImage));
         }
-    }, [activeEmployee, API]);
+    }, [activeEmployee]);
 
     const handleInputChange = (e) => {
         const { name, value, files } = e.target;
         if (name === "profileImage") {
-            const file = files[0];
-            if (file) {
-                setFormData((prev) => ({ ...prev, [name]: file }));
-                setImagePreview(URL.createObjectURL(file));
+            const file = files?.[0];
+            if (!file) return;
+
+            const validation = validateImageFile(file);
+            if (!validation.valid) {
+                showNotification(validation.error, 'error');
+                e.target.value = '';
+                return;
             }
+
+            setFormData((prev) => ({ ...prev, [name]: file }));
+            setImagePreview(URL.createObjectURL(file));
         } else {
             setFormData((prev) => ({ ...prev, [name]: value }));
         }
@@ -182,6 +192,7 @@ const EditEmployees = () => {
                                         <img
                                             src={imagePreview}
                                             alt="Profile Preview"
+                                            onError={() => setImagePreview(null)}
                                             className="w-24 h-24 rounded-full object-cover border-2 border-white shadow-md bg-white group-hover:scale-105 transition-transform duration-300"
                                         />
                                         <label className="text-[10px] font-bold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer">
@@ -189,7 +200,7 @@ const EditEmployees = () => {
                                             <input
                                                 type="file"
                                                 name="profileImage"
-                                                accept="image/*"
+                                                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                                                 className="hidden"
                                                 onChange={handleInputChange}
                                             />
@@ -202,14 +213,14 @@ const EditEmployees = () => {
                                         </div>
                                         <div className="space-y-0.5">
                                             <span className="text-[11px] font-bold text-gray-700 block">Upload Portrait</span>
-                                            <span className="text-[9px] text-gray-400 block">PNG, JPG up to 2MB</span>
+                                            <span className="text-[9px] text-gray-400 block">JPG, PNG, WEBP up to 5MB</span>
                                         </div>
                                         <label className="px-3 py-1 bg-white hover:bg-gray-100 border border-gray-200 rounded-lg text-[10px] font-bold text-gray-700 shadow-xs cursor-pointer">
                                             Browse Files
                                             <input
                                                 type="file"
                                                 name="profileImage"
-                                                accept="image/*"
+                                                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                                                 className="hidden"
                                                 onChange={handleInputChange}
                                             />
@@ -343,13 +354,9 @@ const EditEmployees = () => {
                                     className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 focus:bg-white rounded-xl focus:outline-none focus:ring-1 focus:ring-blue-600 focus:border-blue-600 text-sm font-medium text-gray-700 transition-all cursor-pointer"
                                 >
                                     <option value="">Select Department</option>
-                                    {department && department.length > 0 ? (
-                                        department.map((dep) => (
-                                            <option key={dep._id} value={dep._id}>{dep.dep_name}</option>
-                                        ))
-                                    ) : (
-                                        <option value="Creative & Design">Creative & Design</option>
-                                    )}
+                                    {department?.map((dep) => (
+                                        <option key={dep._id} value={dep._id}>{dep.dep_name}</option>
+                                    ))}
                                 </select>
                             </div>
 
@@ -448,8 +455,12 @@ const EditEmployees = () => {
             {/* Notification Toast Alert */}
             {toast && (
                 <div className="fixed bottom-5 right-5 z-55 animate-bounce flex items-center gap-3 bg-gray-900 text-white px-5 py-3.5 rounded-2xl shadow-xl border border-gray-800">
-                    <CheckCircle2 size={18} className="text-emerald-400" />
-                    <span className="text-sm font-medium">{toast}</span>
+                    {toast.type === 'error' ? (
+                        <AlertCircle size={18} className="text-red-400" />
+                    ) : (
+                        <CheckCircle2 size={18} className="text-emerald-400" />
+                    )}
+                    <span className="text-sm font-medium">{toast.message}</span>
                 </div>
             )}
         </div>

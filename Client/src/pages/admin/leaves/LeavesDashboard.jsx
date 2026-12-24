@@ -35,12 +35,13 @@ import {
 } from '../../../store/leaves/LeaveThunk';
 import { getDepartment } from '../../../store/department/DepartmentThunk';
 import Pagination from '../../../components/common/Pagination';
+import UserAvatar from '../../../components/common/UserAvatar';
+import { DEFAULT_AVATAR_URL } from '../../../utils/imageUrl';
 
 const LEAVE_TYPES = ['Sick Leave', 'Casual Leave', 'Paid Leave', 'Unpaid Leave'];
 
 const LeavesDashboard = () => {
     const dispatch = useDispatch();
-    const API = import.meta.env.VITE_API_IMAGE;
 
     const { leaves, loading, leavePolicy, adminExcessLeave } = useSelector((s) => s.leave);
     const { department } = useSelector((s) => s.department || { department: [] });
@@ -52,7 +53,7 @@ const LeavesDashboard = () => {
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedDept, setSelectedDept] = useState('All');
     const [selectedStatus, setSelectedStatus] = useState('All');
-    const [selectedType, setSelectedType] = useState('All');
+    const selectedType = 'All';
     const [toast, setToast] = useState(null);
 
     // Month & Year selection for Excess Ledger
@@ -164,6 +165,11 @@ const LeavesDashboard = () => {
         totalDeductedInPayroll: 0
     };
     const ledgerSummaries = adminExcessLeave?.employeeSummaries || [];
+
+    useEffect(() => {
+        setLedgerPage(1);
+    }, [ledgerMonth, ledgerYear, ledgerSearch, ledgerDept]);
+
     const paginatedLedger = ledgerSummaries.slice((ledgerPage - 1) * ledgerPageSize, ledgerPage * ledgerPageSize);
 
     // Format dates nicely
@@ -224,12 +230,6 @@ const LeavesDashboard = () => {
         } catch (error) {
             showNotification(error?.message || 'Failed to update policy', 'error');
         }
-    };
-
-    const getProfileImage = (profileImage) => {
-        if (!profileImage) return 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80';
-        if (profileImage.startsWith('http') || profileImage.startsWith('data:')) return profileImage;
-        return `${API}/${profileImage}`;
     };
 
     return (
@@ -434,9 +434,10 @@ const LeavesDashboard = () => {
                                                     <tr key={r._id} className="hover:bg-gray-50/50 transition-colors">
                                                         <td className="py-4 px-6">
                                                             <div className="flex items-center gap-3">
-                                                                <img
-                                                                    src={getProfileImage(r.employeeId?.userId?.profileImage)}
-                                                                    alt={empName}
+                                                                <UserAvatar
+                                                                    src={r.employeeId?.userId?.profileImage}
+                                                                    name={empName}
+                                                                    fallbackImageUrl={DEFAULT_AVATAR_URL}
                                                                     className="w-8 h-8 rounded-full object-cover border border-gray-200"
                                                                 />
                                                                 <div>

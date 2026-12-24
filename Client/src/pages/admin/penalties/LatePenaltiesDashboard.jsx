@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
     AlertTriangle,
@@ -84,7 +84,7 @@ const LatePenaltiesDashboard = () => {
     };
 
     // Load initial data
-    const refreshData = () => {
+    const refreshData = useCallback(() => {
         dispatch(getAdminLateTracking({ month: selectedMonth, year: selectedYear }));
         dispatch(getAdminLatePenalties({
             month: selectedMonth,
@@ -97,11 +97,11 @@ const LatePenaltiesDashboard = () => {
         }));
         dispatch(getLatePolicy());
         dispatch(getDepartment());
-    };
+    }, [dispatch, selectedMonth, selectedYear, selectedStatus, selectedDepartment, searchTerm, page, pageSize]);
 
     useEffect(() => {
         refreshData();
-    }, [dispatch, selectedMonth, selectedYear, selectedStatus, selectedDepartment, page, pageSize]);
+    }, [refreshData]);
 
     // Populate policy form when latePolicy loads
     useEffect(() => {
@@ -176,6 +176,7 @@ const LatePenaltiesDashboard = () => {
     ];
 
     // Filter employee summaries
+    const selectedDeptObj = (departments || []).find((d) => d._id === selectedDepartment);
     const trackingList = adminLateTracking?.tracking || [];
     const filteredTracking = trackingList.filter((item) => {
         const matchesSearch =
@@ -186,7 +187,8 @@ const LatePenaltiesDashboard = () => {
 
         const matchesDept =
             selectedDepartment === 'All' ||
-            item.employee?.department === selectedDepartment;
+            item.employee?.department === selectedDepartment ||
+            (selectedDeptObj && item.employee?.department === selectedDeptObj.dep_name);
 
         const matchesStatus =
             selectedStatus === 'All' ||
@@ -460,7 +462,7 @@ const LatePenaltiesDashboard = () => {
                             >
                                 <option value="All">All Departments</option>
                                 {(departments || []).map((dep) => (
-                                    <option key={dep._id} value={dep.dep_name}>{dep.dep_name}</option>
+                                    <option key={dep._id} value={dep._id}>{dep.dep_name}</option>
                                 ))}
                             </select>
                         </div>

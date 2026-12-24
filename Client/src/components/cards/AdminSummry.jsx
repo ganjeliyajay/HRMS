@@ -17,13 +17,14 @@ import {
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { getAdminDashboard } from '../../store/dashboard/DashboardThunk';
+import UserAvatar from '../common/UserAvatar';
+import { DEFAULT_AVATAR_URL } from '../../utils/imageUrl';
 
 const AdminSummry = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { user } = useSelector((s) => s.auth);
   const { adminStats } = useSelector((s) => s.dashboard);
-  const API_IMAGE = import.meta.env.VITE_API_IMAGE;
 
   useEffect(() => {
     dispatch(getAdminDashboard());
@@ -77,12 +78,6 @@ const AdminSummry = () => {
 
   const recentEmployees = adminStats?.recentEmployees || [];
   const holidays = adminStats?.holidays || [];
-
-  const getAvatarUrl = (avatar) => {
-    if (!avatar) return 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=100&q=80';
-    if (avatar.startsWith('http') || avatar.startsWith('data:')) return avatar;
-    return `${API_IMAGE}/${avatar}`;
-  };
 
   return (
     <div className="flex-1 min-h-screen bg-gray-50/50 p-4 sm:p-6 pt-20 md:pt-8 md:p-8 overflow-y-auto selection:bg-blue-600 selection:text-white w-full">
@@ -216,9 +211,10 @@ const AdminSummry = () => {
                     <tr key={emp.id} className="hover:bg-gray-50/30 transition-colors">
                       <td className="py-3.5 px-6">
                         <div className="flex items-center gap-3">
-                          <img
-                            src={getAvatarUrl(emp.avatar)}
-                            alt={emp.name}
+                          <UserAvatar
+                            src={emp.avatar}
+                            name={emp.name}
+                            fallbackImageUrl={DEFAULT_AVATAR_URL}
                             className="w-9 h-9 rounded-full object-cover border border-gray-150 flex-shrink-0"
                           />
                           <div className="flex flex-col min-w-0">

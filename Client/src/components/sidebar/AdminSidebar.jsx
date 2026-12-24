@@ -27,6 +27,7 @@ import {
 import { useDispatch, useSelector } from 'react-redux';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { logout } from '../../store/auth/AuthThunk';
+import UserAvatar from '../common/UserAvatar';
 
 const AdminSidebar = () => {
 
@@ -183,9 +184,10 @@ const AdminSidebar = () => {
                     <div className="flex items-center justify-between bg-gray-50 border border-gray-200 rounded-2xl p-3.5">
                         <div className="flex items-center space-x-3">
                             <div className="relative">
-                                <img
-                                    src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=100&q=80"
-                                    alt={user?.name || "Admin"}
+                                <UserAvatar
+                                    src={user?.profileImage}
+                                    name={user?.name || "Admin"}
+                                    fallbackImageUrl="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=100&q=80"
                                     className="w-10 h-10 rounded-full object-cover border border-gray-200"
                                 />
                                 <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white" />

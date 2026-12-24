@@ -1,12 +1,13 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import API from "../../services/axios";
+import { toThunkError } from "../../utils/thunkError";
 
 export const applyLeave = createAsyncThunk("leaves/apply", async (leaveData, { rejectWithValue }) => {
     try {
         const res = await API.post("leaves", leaveData);
         return res.data;
     } catch (error) {
-        return rejectWithValue(error.response?.data || { message: error.message });
+        return rejectWithValue(toThunkError(error));
     }
 });
 
@@ -15,7 +16,7 @@ export const getMyLeaves = createAsyncThunk("leaves/getMy", async (_, { rejectWi
         const res = await API.get("leaves/my");
         return res.data;
     } catch (error) {
-        return rejectWithValue(error.response?.data || { message: error.message });
+        return rejectWithValue(toThunkError(error));
     }
 });
 
@@ -24,7 +25,7 @@ export const getAllLeaves = createAsyncThunk("leaves/getAll", async (params = {}
         const res = await API.get("leaves", { params });
         return res.data.leaves;
     } catch (error) {
-        return rejectWithValue(error.response?.data || { message: error.message });
+        return rejectWithValue(toThunkError(error));
     }
 });
 
@@ -33,7 +34,7 @@ export const approveLeave = createAsyncThunk("leaves/approve", async ({ id, admi
         const res = await API.put(`leaves/${id}/approve`, { adminComment });
         return res.data.leave;
     } catch (error) {
-        return rejectWithValue(error.response?.data || { message: error.message });
+        return rejectWithValue(toThunkError(error));
     }
 });
 
@@ -42,7 +43,7 @@ export const rejectLeave = createAsyncThunk("leaves/reject", async ({ id, adminC
         const res = await API.put(`leaves/${id}/reject`, { adminComment });
         return res.data.leave;
     } catch (error) {
-        return rejectWithValue(error.response?.data || { message: error.message });
+        return rejectWithValue(toThunkError(error));
     }
 });
 
@@ -51,7 +52,7 @@ export const cancelLeave = createAsyncThunk("leaves/cancel", async (id, { reject
         const res = await API.delete(`leaves/${id}`);
         return { id, ...res.data };
     } catch (error) {
-        return rejectWithValue(error.response?.data || { message: error.message });
+        return rejectWithValue(toThunkError(error));
     }
 });
 
@@ -60,7 +61,7 @@ export const getLeaveBalance = createAsyncThunk("leaves/getBalance", async (para
         const res = await API.get("leaves/balance", { params });
         return res.data.leaveBalance;
     } catch (error) {
-        return rejectWithValue(error.response?.data || { message: error.message });
+        return rejectWithValue(toThunkError(error));
     }
 });
 
@@ -69,7 +70,7 @@ export const getLeavePolicy = createAsyncThunk("leaves/getPolicy", async (_, { r
         const res = await API.get("leaves/policy");
         return res.data.policy;
     } catch (error) {
-        return rejectWithValue(error.response?.data || { message: error.message });
+        return rejectWithValue(toThunkError(error));
     }
 });
 
@@ -78,7 +79,7 @@ export const updateLeavePolicy = createAsyncThunk("leaves/updatePolicy", async (
         const res = await API.put("leaves/policy", policyData);
         return res.data.policy;
     } catch (error) {
-        return rejectWithValue(error.response?.data || { message: error.message });
+        return rejectWithValue(toThunkError(error));
     }
 });
 
@@ -87,7 +88,7 @@ export const getMyExcessLeaveSummary = createAsyncThunk("leaves/getMyExcess", as
         const res = await API.get("leaves/excess-summary/me", { params });
         return res.data;
     } catch (error) {
-        return rejectWithValue(error.response?.data || { message: error.message });
+        return rejectWithValue(toThunkError(error));
     }
 });
 
@@ -96,6 +97,6 @@ export const getAdminExcessLeaveSummary = createAsyncThunk("leaves/getAdminExces
         const res = await API.get("leaves/excess-summary/admin", { params });
         return res.data;
     } catch (error) {
-        return rejectWithValue(error.response?.data || { message: error.message });
+        return rejectWithValue(toThunkError(error));
     }
 });

@@ -25,10 +25,10 @@ import { getDepartment } from '../../../store/department/DepartmentThunk';
 import { fetchAllPayroll, generatePayroll, getPayslipDetails, markPaymentStatus, recalculatePayroll } from '../../../store/payroll/PayrollThunk';
 import { downloadPayslipPDF } from '../../../utils/pdfGenerator';
 import Pagination from '../../../components/common/Pagination';
+import UserAvatar from '../../../components/common/UserAvatar';
 
 const SalaryDashboard = () => {
     const dispatch = useDispatch();
-    const API = import.meta.env.VITE_API_IMAGE;
 
     // Redux selectors
     const { employees: reduxEmployees, emp_loading } = useSelector((s) => s.employee);
@@ -181,17 +181,22 @@ const SalaryDashboard = () => {
         setSalaryPage(1);
     }, [searchQuery, selectedDeptFilter]);
 
+    useEffect(() => {
+        const maxSalaryPage = Math.max(1, Math.ceil(filteredEmployees.length / salaryPageSize));
+        if (salaryPage > maxSalaryPage) {
+            setSalaryPage(maxSalaryPage);
+        }
+    }, [filteredEmployees.length, salaryPage, salaryPageSize]);
+
+    useEffect(() => {
+        const maxPayrollPage = Math.max(1, Math.ceil((payrolls?.length || 0) / payrollPageSize));
+        if (payrollPage > maxPayrollPage) {
+            setPayrollPage(maxPayrollPage);
+        }
+    }, [payrolls?.length, payrollPage, payrollPageSize]);
+
     const paginatedEmployees = filteredEmployees.slice((salaryPage - 1) * salaryPageSize, salaryPage * salaryPageSize);
     const paginatedPayrolls = (payrolls || []).slice((payrollPage - 1) * payrollPageSize, payrollPage * payrollPageSize);
-
-    // Helper to get image path or null
-    const getProfileImage = (profileImage) => {
-        if (!profileImage) return null;
-        if (profileImage.startsWith('http://') || profileImage.startsWith('https://') || profileImage.startsWith('data:')) {
-            return profileImage;
-        }
-        return `${API}/${profileImage}`;
-    };
 
     // Open edit modal
     const handleAdjustSalaryClick = (emp) => {
@@ -572,18 +577,12 @@ const SalaryDashboard = () => {
                                                         {/* Name */}
                                                         <td className="py-3.5 px-6">
                                                             <div className="flex items-center gap-3">
-                                                                {getProfileImage(emp.userId?.profileImage) ? (
-                                                                    <img
-                                                                        src={getProfileImage(emp.userId.profileImage)}
-                                                                        alt={emp.userId?.name}
-                                                                        onError={(e) => { e.target.onerror = null; e.target.style.display = 'none'; }}
-                                                                        className="w-10 h-10 rounded-full object-cover border border-gray-200 shrink-0"
-                                                                    />
-                                                                ) : (
-                                                                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-xs shrink-0">
-                                                                        {emp.userId?.name ? emp.userId.name.charAt(0).toUpperCase() : 'E'}
-                                                                    </div>
-                                                                )}
+                                                                <UserAvatar
+                                                                    src={emp.userId?.profileImage}
+                                                                    name={emp.userId?.name || 'Employee'}
+                                                                    className="w-10 h-10 rounded-full object-cover border border-gray-200 shrink-0"
+                                                                    fallbackClassName="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-xs shrink-0"
+                                                                />
                                                                 <div className="flex flex-col min-w-0">
                                                                     <span className="text-sm font-bold text-gray-900 leading-snug">{emp.userId?.name}</span>
                                                                     <span className="text-[11px] text-gray-400 truncate font-semibold leading-none mt-1">{emp.userId?.email}</span>
@@ -816,17 +815,12 @@ const SalaryDashboard = () => {
                         </div>
 
                         <div className="mt-4 flex items-center gap-3.5 bg-gray-50 border border-gray-150 rounded-2xl p-3.5">
-                            {getProfileImage(editingEmployee.userId?.profileImage) ? (
-                                <img
-                                    src={getProfileImage(editingEmployee.userId.profileImage)}
-                                    alt={editingEmployee.userId?.name}
-                                    className="w-11 h-11 rounded-full object-cover border border-gray-200 shrink-0"
-                                />
-                            ) : (
-                                <div className="w-11 h-11 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-xs shrink-0">
-                                    {editingEmployee.userId?.name ? editingEmployee.userId.name.charAt(0).toUpperCase() : 'E'}
-                                </div>
-                            )}
+                            <UserAvatar
+                                src={editingEmployee.userId?.profileImage}
+                                name={editingEmployee.userId?.name || 'Employee'}
+                                className="w-11 h-11 rounded-full object-cover border border-gray-200 shrink-0"
+                                fallbackClassName="w-11 h-11 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-xs shrink-0"
+                            />
                             <div className="flex flex-col min-w-0">
                                 <span className="text-sm font-bold text-gray-900 leading-snug">{editingEmployee.userId?.name}</span>
                                 <span className="text-[11px] text-gray-400 font-bold tracking-wide uppercase mt-0.5">

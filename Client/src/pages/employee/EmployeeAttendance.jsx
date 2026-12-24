@@ -25,10 +25,22 @@ const EmployeeAttendance = () => {
     const [currentPage, setCurrentPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
 
-    const today = new Date().toDateString();
+    const getISTDateKey = (dateInput) => {
+        if (!dateInput) return '';
+        const parsed = new Date(dateInput);
+        if (isNaN(parsed.getTime())) return '';
+        return new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Asia/Kolkata',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        }).format(parsed);
+    };
 
-    const todayRecord = myAttendance.find((record) => {
-        return new Date(record.date).toDateString() === today;
+    const today = getISTDateKey(new Date());
+
+    const todayRecord = (myAttendance || []).find((record) => {
+        return getISTDateKey(record.date) === today;
     });
 
     useEffect(() => {
@@ -78,39 +90,41 @@ const EmployeeAttendance = () => {
 
 
     // Calculated status values representing today's shift
-    const todayStatus = todayRecord?.status || 'Absent';
-    const todayInTime = todayRecord?.checkIn || '--';
-    const todayOutTime = todayRecord?.checkOut || '--';
-    const todayWorkingHours = todayRecord?.workingHours || '0.00';
+    const todayStatus = todayRecord?.status || 'not_marked';
+    const todayInTime = todayRecord?.checkIn || null;
+    const todayOutTime = todayRecord?.checkOut || null;
+    const todayWorkingHours = todayRecord?.workingHours ?? '0.00';
 
     const hasCheckedIn = !!todayRecord;
     const hasCheckedOut = !!todayRecord?.checkOut;
 
-    // Helper config for status rendering
+    // Helper config for status rendering (backend stores lowercase values)
     const getStatusConfig = (status) => {
-        switch (status) {
-            case "Present":
+        const normalized = typeof status === 'string' ? status.toLowerCase().trim() : '';
+        switch (normalized) {
+            case "present":
                 return {
                     icon: CheckCircle2,
                     text: "Present",
                     color: "bg-emerald-50 text-emerald-700 border-emerald-100",
                 };
 
-            case "Late":
+            case "late":
                 return {
                     icon: Clock3,
                     text: "Late",
                     color: "bg-amber-50 text-amber-700 border-amber-100",
                 };
 
-            case "Half Day":
+            case "half_day":
+            case "half day":
                 return {
                     icon: AlertTriangle,
                     text: "Half Day",
                     color: "bg-orange-50 text-orange-700 border-orange-100",
                 };
 
-            case "Absent":
+            case "absent":
                 return {
                     icon: XCircle,
                     text: "Absent",
@@ -128,8 +142,11 @@ const EmployeeAttendance = () => {
 
     const formatTime = (date) => {
         if (!date) return "--";
+        const parsed = new Date(date);
+        if (isNaN(parsed.getTime())) return "--";
 
-        return new Date(date).toLocaleTimeString("en-IN", {
+        return parsed.toLocaleTimeString("en-IN", {
+            timeZone: "Asia/Kolkata",
             hour: "2-digit",
             minute: "2-digit",
             hour12: true,
@@ -138,8 +155,11 @@ const EmployeeAttendance = () => {
 
     const formatDate = (date) => {
         if (!date) return "--";
+        const parsed = new Date(date);
+        if (isNaN(parsed.getTime())) return "--";
 
-        return new Date(date).toLocaleDateString("en-IN", {
+        return parsed.toLocaleDateString("en-IN", {
+            timeZone: "Asia/Kolkata",
             day: "2-digit",
             month: "short",
             year: "numeric",
@@ -210,7 +230,7 @@ const EmployeeAttendance = () => {
                             <div className="flex items-center justify-between">
                                 <span className="text-sm font-bold text-gray-400 uppercase tracking-wider">Status</span>
                                 <span className={`text-xs font-bold px-3 py-1 rounded-full border flex items-center gap-1.5 ${currentStatusConfig.color}`}>
-                                    <span>{currentStatusConfig.dot}</span>
+                                    <StatusIcon size={14} />
                                     <span>{currentStatusConfig.text}</span>
                                 </span>
                             </div>
@@ -364,9 +384,10 @@ const EmployeeAttendance = () => {
                                         <td className="py-3.5 px-6 text-sm text-gray-650 font-mono font-bold">
                                             {record.workingHours ?? "0.00"}
                                         </td>
-                                        <td className='py-3.5 px-6 text-sm text-gray-650 font-mono font-bold flex items-center gap-1.5 ml-4'>
-                                            <span className={statusConfig.color}>
+                                        <td className="py-3.5 px-6 text-sm font-mono font-bold">
+                                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs ${statusConfig.color}`}>
                                                 <StatusIcon size={14} />
+                                                <span>{statusConfig.text}</span>
                                             </span>
                                         </td>
 

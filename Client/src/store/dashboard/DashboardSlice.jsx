@@ -1,5 +1,6 @@
 import { createSlice } from "@reduxjs/toolkit";
 import { getAdminDashboard, getEmployeeDashboard } from "./DashboardThunk";
+import { logout } from "../auth/AuthThunk";
 
 const initialState = {
     adminStats: null,
@@ -44,6 +45,8 @@ const dashboardSlice = createSlice({
             state.loading = false;
             state.error = action.payload?.message || "Failed to fetch employee dashboard";
         });
+
+        builder.addCase(logout.fulfilled, () => initialState);
     }
 });
 

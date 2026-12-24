@@ -5,6 +5,7 @@ import {
     getMySalary,
     updateEmployeeSalary
 } from "./SalaryThunk";
+import { logout } from "../auth/AuthThunk";
 
 const initialState = {
     employeesSalaries: [],
@@ -68,6 +69,8 @@ const salarySlice = createSlice({
         builder.addCase(getMySalary.fulfilled, (state, action) => {
             state.mySalary = action.payload;
         });
+
+        builder.addCase(logout.fulfilled, () => initialState);
     }
 });
 

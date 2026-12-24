@@ -1,5 +1,6 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import API from "../../services/axios";
+import { toThunkError } from "../../utils/thunkError";
 
 export const getHolidays = createAsyncThunk(
   "holiday/getHolidays",
@@ -8,7 +9,7 @@ export const getHolidays = createAsyncThunk(
       const res = await API.get("holidays");
       return res.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data || { message: error.message });
+      return rejectWithValue(toThunkError(error));
     }
   }
 );
@@ -20,7 +21,7 @@ export const createHoliday = createAsyncThunk(
       const res = await API.post("holidays", holidayData);
       return res.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data || { message: error.message });
+      return rejectWithValue(toThunkError(error));
     }
   }
 );
@@ -32,7 +33,7 @@ export const updateHoliday = createAsyncThunk(
       const res = await API.put(`holidays/${id}`, data);
       return res.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data || { message: error.message });
+      return rejectWithValue(toThunkError(error));
     }
   }
 );
@@ -44,7 +45,7 @@ export const deleteHoliday = createAsyncThunk(
       const res = await API.delete(`holidays/${id}`);
       return { id, message: res.data.message };
     } catch (error) {
-      return rejectWithValue(error.response?.data || { message: error.message });
+      return rejectWithValue(toThunkError(error));
     }
   }
 );

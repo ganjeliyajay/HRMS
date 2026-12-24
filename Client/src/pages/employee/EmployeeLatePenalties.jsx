@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -38,7 +38,7 @@ const EmployeeLatePenalties = () => {
         'July', 'August', 'September', 'October', 'November', 'December'
     ];
 
-    const loadData = () => {
+    const loadData = useCallback(() => {
         dispatch(getMyLatePenalties({
             month: selectedMonth,
             year: selectedYear,
@@ -47,11 +47,11 @@ const EmployeeLatePenalties = () => {
             limit: pageSize
         }));
         dispatch(getMyLateSummary({ month: selectedMonth, year: selectedYear }));
-    };
+    }, [dispatch, selectedMonth, selectedYear, selectedStatus, page, pageSize]);
 
     useEffect(() => {
         loadData();
-    }, [dispatch, selectedMonth, selectedYear, selectedStatus, page, pageSize]);
+    }, [loadData]);
 
     const summary = myLatePenalties?.summary || myLateSummary || {};
     const penalties = myLatePenalties?.penalties || [];
