@@ -8,13 +8,14 @@ import {
     getMyProfile,
     updateEmployee,
     updateMyProfile,
-    changeMyPassword,
-    upload
+    changeMyPassword
 } from "../controllers/employeesControlles.js";
+import { parseSingleImageUpload } from "../middleware/upload.js";
 import { isAuth } from "../middleware/isAuth.js";
 import { isAdmin, isEmployee } from "../middleware/rbac.js";
 
 const employeesRoutes = Router();
+const uploadProfileImage = parseSingleImageUpload("profileImage");
 
 // ==========================================
 // SPECIFIC ROUTES (Must come before /:id)
@@ -23,14 +24,14 @@ const employeesRoutes = Router();
 // Employee Dashboard & Profile APIs
 employeesRoutes.get("/dashboard/me", isAuth, isEmployee, getEmployeeDashboard);
 employeesRoutes.get("/profile/me", isAuth, getMyProfile);
-employeesRoutes.put("/profile/me", isAuth, upload.single("profileImage"), updateMyProfile);
+employeesRoutes.put("/profile/me", isAuth, uploadProfileImage, updateMyProfile);
 employeesRoutes.patch("/profile/password", isAuth, changeMyPassword);
 
 // ==========================================
 // ADMIN EMPLOYEE MANAGEMENT ROUTES
 // ==========================================
 
-employeesRoutes.post("/add", isAuth, isAdmin, upload.single("profileImage"), addEmployees);
+employeesRoutes.post("/add", isAuth, isAdmin, uploadProfileImage, addEmployees);
 employeesRoutes.get("/", isAuth, isAdmin, getEmployees);
 
 // ==========================================
@@ -38,7 +39,7 @@ employeesRoutes.get("/", isAuth, isAdmin, getEmployees);
 // ==========================================
 
 employeesRoutes.get("/:id", isAuth, isAdmin, getEmployee);
-employeesRoutes.put("/:id", isAuth, isAdmin, upload.single("profileImage"), updateEmployee);
+employeesRoutes.put("/:id", isAuth, isAdmin, uploadProfileImage, updateEmployee);
 employeesRoutes.delete("/:id", isAuth, isAdmin, deleteEmployee);
 
 export default employeesRoutes;

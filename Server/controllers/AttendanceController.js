@@ -4,13 +4,35 @@ import User from "../models/Users.js";
 import Notification from "../models/Notification.js";
 import LatePenalty from "../models/LatePenalty.js";
 import LatePolicy from "../models/LatePolicy.js";
-import { getISTStartOfDay, getISTEndOfDay, getISTHoursAndMinutes, getISTMonthAndYear } from "../utils/timeZone.js";
+import Payroll from "../models/Payroll.js";
+import {
+    getISTStartOfDay,
+    getISTEndOfDay,
+    getISTHoursAndMinutes,
+    getISTMonthAndYear,
+    normalizeToISTMidnight
+} from "../utils/timeZone.js";
+import { escapeRegex, isValidObjectId, parseStrictInt } from "../utils/validation.js";
 
-export const determineAttendanceStatus = (dateInput = new Date()) => {
+const parseTimeToMinutes = (timeStr, fallbackMinutes) => {
+    if (typeof timeStr !== "string") return fallbackMinutes;
+    const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!match) return fallbackMinutes;
+    const hours = Number(match[1]);
+    const mins = Number(match[2]);
+    if (hours < 0 || hours > 23 || mins < 0 || mins > 59) return fallbackMinutes;
+    return hours * 60 + mins;
+};
+
+export const determineAttendanceStatus = (dateInput = new Date(), policy = null) => {
     const { totalMinutes } = getISTHoursAndMinutes(dateInput);
-    if (totalMinutes >= 780) {
+    const workStartMinutes = parseTimeToMinutes(policy?.workStartTime, 9 * 60);
+    const graceCutoffMinutes = parseTimeToMinutes(policy?.graceCheckInTime, 9 * 60 + 30);
+    const halfDayMinutes = Math.max(graceCutoffMinutes + 1, workStartMinutes + 240);
+
+    if (totalMinutes >= halfDayMinutes) {
         return "half_day";
-    } else if (totalMinutes >= 660) {
+    } else if (totalMinutes > graceCutoffMinutes) {
         return "late";
     }
     return "present";
@@ -151,7 +173,8 @@ export const recordLatePenaltyIfApplicable = async (employeeIdOrAttendance, mayb
                 const monthNames = ["", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
                 const monthName = monthNames[month] || `Month ${month}`;
 
-                if (lateArrivalNumber === (policy.monthlyGraceLimit ?? 3)) {
+                const graceLimit = policy.monthlyGraceLimit ?? 3;
+                if (lateArrivalNumber === graceLimit) {
                     const notifTitle = "Late Arrival Grace Exhausted";
                     const existingNotif = await Notification.findOne({
                         recipient: emp.userId,
@@ -162,7 +185,7 @@ export const recordLatePenaltyIfApplicable = async (employeeIdOrAttendance, mayb
                         await Notification.create({
                             recipient: emp.userId,
                             title: notifTitle,
-                            message: `You have used your 3rd and final free late arrival for ${monthName} ${year}. Any subsequent late check-ins this month will trigger a penalty under company policy.`,
+                            message: `You have used your ${graceLimit} free late arrival(s) for ${monthName} ${year}. Any subsequent late check-ins this month will trigger a penalty under company policy.`,
                             type: "attendance",
                             link: "/employee-dashboard/late-penalties"
                         });
@@ -175,8 +198,9 @@ export const recordLatePenaltyIfApplicable = async (employeeIdOrAttendance, mayb
                         createdAt: { $gte: startOfMonth }
                     });
                     if (!existingNotif) {
+                        const appliedAmount = penalty.penaltyAmount ?? policy.penaltyAmount ?? 0;
                         const notifBody = isMonetary
-                            ? `Late check-in #${lateArrivalNumber} for ${monthName} ${year} exceeded your free grace allowance. A penalty of ₹${penaltyAmount} has been recorded.`
+                            ? `Late check-in #${lateArrivalNumber} for ${monthName} ${year} exceeded your free grace allowance. A penalty of ₹${appliedAmount} has been recorded.`
                             : `Late check-in #${lateArrivalNumber} for ${monthName} ${year} exceeded your monthly free grace allowance. Please ensure timely arrivals.`;
                         await Notification.create({
                             recipient: emp.userId,
@@ -188,11 +212,13 @@ export const recordLatePenaltyIfApplicable = async (employeeIdOrAttendance, mayb
                     }
                 }
             }
-        } catch {
+        } catch (notifErr) {
+            console.error("[Attendance] Late penalty notification error:", notifErr.message);
         }
 
         return penalty;
-    } catch {
+    } catch (err) {
+        console.error("[Attendance] recordLatePenaltyIfApplicable error:", err.message);
         return null;
     }
 };
@@ -206,6 +232,13 @@ export const checkIn = async (req, res) => {
             return res.status(404).json({
                 success: false,
                 message: "Employee profile not found"
+            });
+        }
+
+        if (employee.status !== "Active") {
+            return res.status(403).json({
+                success: false,
+                message: "Only active employees can check in."
             });
         }
 
@@ -225,8 +258,9 @@ export const checkIn = async (req, res) => {
             });
         }
 
+        const activePolicy = await LatePolicy.findOne({ isActive: true }).lean();
         const now = new Date();
-        const status = determineAttendanceStatus(now);
+        const status = determineAttendanceStatus(now, activePolicy);
 
         let attendanceRecord;
         if (existingAttendance) {
@@ -253,6 +287,12 @@ export const checkIn = async (req, res) => {
             attendance: attendanceRecord
         });
     } catch (error) {
+        if (error.code === 11000) {
+            return res.status(409).json({
+                success: false,
+                message: "Attendance already marked for today"
+            });
+        }
         return res.status(500).json({
             success: false,
             message: error.message
@@ -269,6 +309,13 @@ export const checkOut = async (req, res) => {
             return res.status(404).json({
                 success: false,
                 message: "Employee profile not found"
+            });
+        }
+
+        if (employee.status !== "Active") {
+            return res.status(403).json({
+                success: false,
+                message: "Only active employees can check out."
             });
         }
 
@@ -351,15 +398,19 @@ export const getAllAttendance = async (req, res) => {
         let dateQuery = {};
 
         if (date) {
-            const parsed = new Date(date);
-            if (!isNaN(parsed.getTime())) {
-                dateQuery = {
-                    date: {
-                        $gte: getISTStartOfDay(parsed),
-                        $lte: getISTEndOfDay(parsed)
-                    }
-                };
+            const normalized = normalizeToISTMidnight(date);
+            if (!normalized) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid date filter"
+                });
             }
+            dateQuery = {
+                date: {
+                    $gte: getISTStartOfDay(normalized),
+                    $lte: getISTEndOfDay(normalized)
+                }
+            };
         }
 
         let attendanceQuery = { ...dateQuery };
@@ -409,6 +460,13 @@ export const getAllAttendance = async (req, res) => {
 export const getAttendanceByEmployee = async (req, res) => {
     try {
         const { id } = req.params;
+
+        if (!isValidObjectId(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid employee ID"
+            });
+        }
 
         const attendance = await Attendance.find({ employeeId: id })
             .populate({
@@ -705,8 +763,20 @@ export const getAdminLatePenalties = async (req, res) => {
         const skip = (page - 1) * limit;
 
         const filter = {};
-        if (month) filter.month = Number(month);
-        if (year) filter.year = Number(year);
+        if (month !== undefined && month !== "" && month !== "All") {
+            const parsedMonth = parseStrictInt(month, { min: 1, max: 12 });
+            if (parsedMonth === null) {
+                return res.status(400).json({ success: false, message: "Month must be between 1 and 12" });
+            }
+            filter.month = parsedMonth;
+        }
+        if (year !== undefined && year !== "" && year !== "All") {
+            const parsedYear = parseStrictInt(year, { min: 2000, max: 2100 });
+            if (parsedYear === null) {
+                return res.status(400).json({ success: false, message: "Year must be a valid 4-digit year" });
+            }
+            filter.year = parsedYear;
+        }
         if (status && status !== "All") {
             if (status === "Deducted") {
                 filter.isDeductedInPayroll = true;
@@ -718,13 +788,16 @@ export const getAdminLatePenalties = async (req, res) => {
             }
         }
 
-        if (search || (department && department !== "All")) {
+        if ((typeof search === "string" && search.trim()) || (department && department !== "All")) {
             const empFilter = {};
             if (department && department !== "All") {
+                if (!isValidObjectId(String(department))) {
+                    return res.status(400).json({ success: false, message: "Invalid department ID" });
+                }
                 empFilter.department = department;
             }
-            if (search) {
-                const searchRegex = new RegExp(search.trim(), "i");
+            if (typeof search === "string" && search.trim()) {
+                const searchRegex = new RegExp(escapeRegex(search.trim()), "i");
                 const matchingUsers = await User.find({
                     $or: [{ name: searchRegex }, { email: searchRegex }]
                 }).select("_id").lean();
@@ -796,9 +869,16 @@ export const getAdminLatePenalties = async (req, res) => {
 export const waivePenalty = async (req, res) => {
     try {
         const { id } = req.params;
-        const { waiverReason } = req.body;
+        const { waiverReason } = req.body || {};
 
-        if (!waiverReason || !waiverReason.trim()) {
+        if (!isValidObjectId(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid penalty ID"
+            });
+        }
+
+        if (!waiverReason || typeof waiverReason !== "string" || !waiverReason.trim()) {
             return res.status(400).json({
                 success: false,
                 message: "A legitimate waiver reason is required for administrative auditing."
@@ -814,13 +894,28 @@ export const waivePenalty = async (req, res) => {
         }
 
         if (penalty.isDeductedInPayroll) {
-            return res.status(400).json({
-                success: false,
-                message: "Cannot waive a penalty that has already been finalized and deducted in payroll."
-            });
+            const linkedPayroll = penalty.payrollId ? await Payroll.findById(penalty.payrollId) : null;
+            if (!linkedPayroll || linkedPayroll.paymentStatus === "Paid") {
+                return res.status(400).json({
+                    success: false,
+                    message: "Cannot waive a penalty that has already been finalized and deducted in payroll."
+                });
+            }
+
+            // Unlink from pending/processing payroll and adjust totals before marking waived
+            const deductedAmt = Number(penalty.penaltyAmount) || 0;
+            linkedPayroll.lateDeductions = Math.max(0, Number(((linkedPayroll.lateDeductions || 0) - deductedAmt).toFixed(2)));
+            linkedPayroll.deductions = Math.max(0, Number(((linkedPayroll.deductions || 0) - deductedAmt).toFixed(2)));
+            linkedPayroll.netSalary = Math.max(0, Number(((linkedPayroll.grossSalary || 0) - linkedPayroll.deductions).toFixed(2)));
+            await linkedPayroll.save();
+
+            penalty.isDeductedInPayroll = false;
+            penalty.payrollId = null;
+            penalty.deductionDate = null;
         }
 
         penalty.status = "Waived";
+        penalty.penaltyAmount = 0;
         penalty.waiverReason = waiverReason.trim();
         penalty.reviewedBy = req.user._id;
         penalty.reviewedAt = new Date();

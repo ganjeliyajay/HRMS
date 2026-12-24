@@ -37,20 +37,27 @@ export const calculateMonthlyExcessLeave = async (employeeId, requestedMonth = n
     const employee = await Employee.findById(employeeId).populate("userId", "name email");
     if (!employee) return null;
 
-    const annualQuota = Number(employee.annualLeaveQuota) >= 0 ? Number(employee.annualLeaveQuota) : 24;
-
-    const activeSalary = await Salary.findOne({ employeeId, status: "active" });
-    let monthlySalary = 0;
-    if (activeSalary) {
-        monthlySalary = Number(activeSalary.grossSalary) || Number(activeSalary.basicSalary) || 0;
-    } else {
-        monthlySalary = Number(employee.salary) || 0;
-    }
-
     let policy = await LeavePolicy.findOne({ isActive: true });
     if (!policy) {
         policy = await LeavePolicy.create({});
     }
+
+    const annualQuota = Number(employee.annualLeaveQuota) >= 0
+        ? Number(employee.annualLeaveQuota)
+        : (Number(policy.annualLeaveQuotaDefault) >= 0 ? Number(policy.annualLeaveQuotaDefault) : 24);
+
+    const activeSalary = await Salary.findOne({ employeeId, status: "active" });
+    let monthlySalary = 0;
+    if (activeSalary) {
+        if (policy.salaryBasis === "basic") {
+            monthlySalary = Number(activeSalary.basicSalary) || Number(activeSalary.grossSalary) || 0;
+        } else {
+            monthlySalary = Number(activeSalary.grossSalary) || Number(activeSalary.basicSalary) || 0;
+        }
+    } else {
+        monthlySalary = Number(employee.salary) || 0;
+    }
+
     const divisor = Math.max(1, Number(policy.payrollDivisor) || 26);
     const dailyRate = Number((monthlySalary / divisor).toFixed(2));
 
@@ -144,6 +151,11 @@ export const syncMonthlyExcessLeaveDeductions = async (employeeId, month, year) 
     for (const item of calc.items) {
         if (item.excessDays > 0) {
             activeExcessLeaveIds.push(item.leaveId);
+            const existing = await ExcessLeaveDeduction.findOne({ leaveId: item.leaveId, month, year }).lean();
+            const preserveStatus = existing && (existing.status === "Waived" || existing.status === "Reversed");
+            const statusToSet = preserveStatus ? existing.status : "Applied";
+            const amountToSet = preserveStatus ? 0 : item.deductionAmount;
+
             const record = await ExcessLeaveDeduction.findOneAndUpdate(
                 { leaveId: item.leaveId, month, year },
                 {
@@ -157,8 +169,8 @@ export const syncMonthlyExcessLeaveDeductions = async (employeeId, month, year) 
                     paidDays: item.paidDays,
                     excessDays: item.excessDays,
                     dailyRate: item.dailyRate,
-                    deductionAmount: item.deductionAmount,
-                    status: "Applied",
+                    deductionAmount: amountToSet,
+                    status: statusToSet,
                     remarks: `Excess leave deduction: ${item.excessDays} day(s) @ ₹${item.dailyRate}/day (${item.leaveType})`
                 },
                 { upsert: true, new: true, setDefaultsOnInsert: true }
@@ -208,6 +220,7 @@ export const calculateEmployeeLeaveBalances = async (employeeId, requestedMonth 
     let annualPendingRequestsCount = 0;
 
     for (const l of yearlyLeaves) {
+        if (l.leaveType === "Unpaid Leave") continue;
         const daysInYear = calculateDaysInIntersection(l.startDate, l.endDate, startOfYear, endOfYear);
         if (l.status === "Approved") {
             annualApprovedUsed += daysInYear;
@@ -224,6 +237,7 @@ export const calculateEmployeeLeaveBalances = async (employeeId, requestedMonth 
     let monthPendingRequestsCount = 0;
 
     for (const l of yearlyLeaves) {
+        if (l.leaveType === "Unpaid Leave") continue;
         const daysInMonth = calculateDaysInIntersection(l.startDate, l.endDate, startOfMonth, endOfMonth);
         if (daysInMonth > 0) {
             if (l.status === "Approved") {

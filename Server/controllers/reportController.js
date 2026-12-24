@@ -3,13 +3,45 @@ import Attendance from "../models/Attendance.js";
 import Leave from "../models/Leave.js";
 import Payroll from "../models/Payroll.js";
 import Salary from "../models/Salary.js";
+import { getISTEndOfDay, getISTStartOfDay, normalizeToISTMidnight } from "../utils/timeZone.js";
+import { isValidObjectId, parseStrictInt } from "../utils/validation.js";
+
+const formatISTDate = (value) =>
+    new Date(value).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
+
+const formatISTTime = (value) =>
+    new Date(value).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" });
+
+const matchesDepartmentAndSearch = (employee, department, searchTerm) => {
+    if (department && department !== "All") {
+        if (String(employee?.department?._id || "") !== String(department)) {
+            return false;
+        }
+    }
+    if (searchTerm) {
+        const term = searchTerm.toLowerCase();
+        const name = employee?.userId?.name?.toLowerCase() || "";
+        const empCode = employee?.employeeId?.toLowerCase() || "";
+        const email = employee?.userId?.email?.toLowerCase() || "";
+        const deptName = employee?.department?.dep_name?.toLowerCase() || "";
+        if (!name.includes(term) && !empCode.includes(term) && !email.includes(term) && !deptName.includes(term)) {
+            return false;
+        }
+    }
+    return true;
+};
 
 export const getEmployeeReport = async (req, res) => {
     try {
-        const { department } = req.query;
+        const { department, search } = req.query;
 
         let query = {};
-        if (department && department !== "All") query.department = department;
+        if (department && department !== "All") {
+            if (!isValidObjectId(String(department))) {
+                return res.status(400).json({ success: false, message: "Invalid department ID" });
+            }
+            query.department = department;
+        }
 
         const employees = await Employee.find(query)
             .populate("userId", "name email role phone city state country")
@@ -17,8 +49,9 @@ export const getEmployeeReport = async (req, res) => {
             .sort({ createdAt: -1 })
             .lean();
 
+        const trimmedSearch = typeof search === "string" ? search.trim() : "";
         const report = employees
-            .filter(e => e.userId)
+            .filter(e => e.userId && matchesDepartmentAndSearch(e, department, trimmedSearch))
             .map(e => ({
                 employeeId: e.employeeId,
                 name: e.userId.name,
@@ -29,7 +62,7 @@ export const getEmployeeReport = async (req, res) => {
                 designation: e.designation,
                 salary: e.salary,
                 location: [e.userId.city, e.userId.state].filter(Boolean).join(", ") || "N/A",
-                joiningDate: new Date(e.createdAt).toLocaleDateString()
+                joiningDate: formatISTDate(e.createdAt)
             }));
 
         return res.status(200).json({ success: true, count: report.length, report });
@@ -40,20 +73,32 @@ export const getEmployeeReport = async (req, res) => {
 
 export const getAttendanceReport = async (req, res) => {
     try {
-        const { startDate, endDate, status } = req.query;
+        const { startDate, endDate, status, department, search } = req.query;
+
+        if (department && department !== "All" && !isValidObjectId(String(department))) {
+            return res.status(400).json({ success: false, message: "Invalid department ID" });
+        }
 
         let query = {};
         if (startDate || endDate) {
             query.date = {};
-            if (startDate) query.date.$gte = new Date(startDate);
+            if (startDate) {
+                const startNorm = normalizeToISTMidnight(startDate);
+                if (!startNorm) {
+                    return res.status(400).json({ success: false, message: "Invalid startDate parameter" });
+                }
+                query.date.$gte = getISTStartOfDay(startNorm);
+            }
             if (endDate) {
-                const end = new Date(endDate);
-                end.setHours(23, 59, 59, 999);
-                query.date.$lte = end;
+                const endNorm = normalizeToISTMidnight(endDate);
+                if (!endNorm) {
+                    return res.status(400).json({ success: false, message: "Invalid endDate parameter" });
+                }
+                query.date.$lte = getISTEndOfDay(endNorm);
             }
         }
         if (status && status !== "All") {
-            query.status = status.toLowerCase();
+            query.status = String(status).toLowerCase();
         }
 
         const records = await Attendance.find(query)
@@ -67,16 +112,17 @@ export const getAttendanceReport = async (req, res) => {
             .sort({ date: -1 })
             .lean();
 
+        const trimmedSearch = typeof search === "string" ? search.trim() : "";
         const report = records
-            .filter(r => r.employeeId && r.employeeId.userId)
+            .filter(r => r.employeeId && r.employeeId.userId && matchesDepartmentAndSearch(r.employeeId, department, trimmedSearch))
             .map(r => ({
-                date: new Date(r.date).toLocaleDateString(),
+                date: formatISTDate(r.date),
                 employeeId: r.employeeId.employeeId,
                 name: r.employeeId.userId.name,
                 department: r.employeeId.department?.dep_name || "Unassigned",
                 status: r.status,
-                checkIn: r.checkIn ? new Date(r.checkIn).toLocaleTimeString() : "N/A",
-                checkOut: r.checkOut ? new Date(r.checkOut).toLocaleTimeString() : "N/A",
+                checkIn: r.checkIn ? formatISTTime(r.checkIn) : "N/A",
+                checkOut: r.checkOut ? formatISTTime(r.checkOut) : "N/A",
                 workingHours: r.workingHours || 0
             }));
 
@@ -88,7 +134,11 @@ export const getAttendanceReport = async (req, res) => {
 
 export const getLeaveReport = async (req, res) => {
     try {
-        const { status, leaveType } = req.query;
+        const { status, leaveType, department, search } = req.query;
+
+        if (department && department !== "All" && !isValidObjectId(String(department))) {
+            return res.status(400).json({ success: false, message: "Invalid department ID" });
+        }
 
         let query = {};
         if (status && status !== "All") query.status = status;
@@ -105,15 +155,16 @@ export const getLeaveReport = async (req, res) => {
             .sort({ createdAt: -1 })
             .lean();
 
+        const trimmedSearch = typeof search === "string" ? search.trim() : "";
         const report = leaves
-            .filter(l => l.employeeId && l.employeeId.userId)
+            .filter(l => l.employeeId && l.employeeId.userId && matchesDepartmentAndSearch(l.employeeId, department, trimmedSearch))
             .map(l => ({
                 employeeId: l.employeeId.employeeId,
                 name: l.employeeId.userId.name,
                 department: l.employeeId.department?.dep_name || "Unassigned",
                 leaveType: l.leaveType,
-                startDate: new Date(l.startDate).toLocaleDateString(),
-                endDate: new Date(l.endDate).toLocaleDateString(),
+                startDate: formatISTDate(l.startDate),
+                endDate: formatISTDate(l.endDate),
                 totalDays: l.totalDays,
                 status: l.status,
                 reason: l.reason,
@@ -128,12 +179,29 @@ export const getLeaveReport = async (req, res) => {
 
 export const getPayrollReport = async (req, res) => {
     try {
-        const { month, year, paymentStatus } = req.query;
+        const { month, year, paymentStatus, status, department, search } = req.query;
+
+        if (department && department !== "All" && !isValidObjectId(String(department))) {
+            return res.status(400).json({ success: false, message: "Invalid department ID" });
+        }
 
         let query = {};
-        if (month && month !== "All") query.month = parseInt(month, 10);
-        if (year && year !== "All") query.year = parseInt(year, 10);
-        if (paymentStatus && paymentStatus !== "All") query.paymentStatus = paymentStatus;
+        if (month && month !== "All") {
+            const parsedMonth = parseStrictInt(month, { min: 1, max: 12 });
+            if (parsedMonth === null) {
+                return res.status(400).json({ success: false, message: "Month must be between 1 and 12" });
+            }
+            query.month = parsedMonth;
+        }
+        if (year && year !== "All") {
+            const parsedYear = parseStrictInt(year, { min: 2000, max: 2100 });
+            if (parsedYear === null) {
+                return res.status(400).json({ success: false, message: "Year must be a valid 4-digit year" });
+            }
+            query.year = parsedYear;
+        }
+        const effectiveStatus = paymentStatus || status;
+        if (effectiveStatus && effectiveStatus !== "All") query.paymentStatus = effectiveStatus;
 
         const payrolls = await Payroll.find(query)
             .populate({
@@ -146,8 +214,9 @@ export const getPayrollReport = async (req, res) => {
             .sort({ year: -1, month: -1 })
             .lean();
 
+        const trimmedSearch = typeof search === "string" ? search.trim() : "";
         const report = payrolls
-            .filter(p => p.employeeId && p.employeeId.userId)
+            .filter(p => p.employeeId && p.employeeId.userId && matchesDepartmentAndSearch(p.employeeId, department, trimmedSearch))
             .map(p => ({
                 period: `${p.month}/${p.year}`,
                 employeeId: p.employeeId.employeeId,
@@ -161,7 +230,7 @@ export const getPayrollReport = async (req, res) => {
                 deductions: p.deductions,
                 netSalary: p.netSalary,
                 paymentStatus: p.paymentStatus,
-                paymentDate: p.paymentDate ? new Date(p.paymentDate).toLocaleDateString() : "N/A"
+                paymentDate: p.paymentDate ? formatISTDate(p.paymentDate) : "N/A"
             }));
 
         return res.status(200).json({ success: true, count: report.length, report });
@@ -176,6 +245,9 @@ export const getSalaryReport = async (req, res) => {
 
         let query = {};
         if (department && department !== "All") {
+            if (!isValidObjectId(String(department))) {
+                return res.status(400).json({ success: false, message: "Invalid department ID" });
+            }
             query.department = department;
         }
 
@@ -187,8 +259,8 @@ export const getSalaryReport = async (req, res) => {
 
         employees = employees.filter(e => e.userId);
 
-        if (search) {
-            const term = search.toLowerCase();
+        if (typeof search === "string" && search.trim()) {
+            const term = search.trim().toLowerCase();
             employees = employees.filter(e =>
                 e.userId?.name?.toLowerCase().includes(term) ||
                 e.employeeId?.toLowerCase().includes(term) ||
@@ -200,7 +272,7 @@ export const getSalaryReport = async (req, res) => {
         const employeeIds = employees.map(e => e._id);
         const salaryQuery = { employeeId: { $in: employeeIds } };
         if (status && status !== "All") {
-            salaryQuery.status = status.toLowerCase();
+            salaryQuery.status = String(status).toLowerCase();
         }
 
         const salaries = await Salary.find(salaryQuery).sort({ effectiveFrom: -1 }).lean();
@@ -230,8 +302,8 @@ export const getSalaryReport = async (req, res) => {
             const overtime = sal ? sal.overtime : 0;
             const gross = sal ? sal.grossSalary : (emp.salary || 0);
             const net = sal ? sal.netSalary : (emp.salary || 0);
-            const effectiveFrom = sal?.effectiveFrom ? new Date(sal.effectiveFrom).toLocaleDateString() : new Date(emp.createdAt).toLocaleDateString();
-            const effectiveTo = sal?.effectiveTo ? new Date(sal.effectiveTo).toLocaleDateString() : "Present";
+            const effectiveFrom = sal?.effectiveFrom ? formatISTDate(sal.effectiveFrom) : formatISTDate(emp.createdAt);
+            const effectiveTo = sal?.effectiveTo ? formatISTDate(sal.effectiveTo) : "Present";
             const currentStatus = sal ? sal.status : "active";
 
             report.push({

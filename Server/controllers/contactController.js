@@ -4,33 +4,33 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const submitContactMessage = async (req, res, next) => {
     try {
-        const { name, email, subject, message } = req.body;
+        const { name, email, subject, message } = req.body || {};
 
-        if (!name || typeof name !== "string" || name.trim().length < 2) {
+        if (!name || typeof name !== "string" || name.trim().length < 2 || name.trim().length > 120) {
             return res.status(400).json({
                 success: false,
-                message: "Please provide a valid full name (at least 2 characters)."
+                message: "Please provide a valid full name (2 to 120 characters)."
             });
         }
 
-        if (!email || typeof email !== "string" || !EMAIL_REGEX.test(email.trim())) {
+        if (!email || typeof email !== "string" || email.trim().length > 254 || !EMAIL_REGEX.test(email.trim())) {
             return res.status(400).json({
                 success: false,
                 message: "Please provide a valid email address."
             });
         }
 
-        if (!subject || typeof subject !== "string" || subject.trim().length < 3) {
+        if (!subject || typeof subject !== "string" || subject.trim().length < 3 || subject.trim().length > 200) {
             return res.status(400).json({
                 success: false,
-                message: "Please enter a subject (at least 3 characters)."
+                message: "Please enter a subject (3 to 200 characters)."
             });
         }
 
-        if (!message || typeof message !== "string" || message.trim().length < 10) {
+        if (!message || typeof message !== "string" || message.trim().length < 10 || message.trim().length > 5000) {
             return res.status(400).json({
                 success: false,
-                message: "Please provide a message with at least 10 characters."
+                message: "Please provide a message between 10 and 5000 characters."
             });
         }
 

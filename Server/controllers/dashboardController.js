@@ -12,8 +12,11 @@ export const getAdminDashboardStats = async (req, res) => {
         const startOfDay = getISTStartOfDay();
         const endOfDay = getISTEndOfDay();
 
+        const activeEmployeeIdsList = await Employee.find({ status: "Active" }).select("_id").lean();
+        const activeEmployeeIdSet = new Set(activeEmployeeIdsList.map(e => String(e._id)));
+        const activeEmployeesCount = activeEmployeeIdsList.length;
+
         const totalEmployees = await Employee.countDocuments({ status: { $ne: "Terminated" } });
-        const totalAllEmployees = await Employee.countDocuments();
         const totalDepartments = await Department.countDocuments();
 
         const todayAttendanceRecords = await Attendance.find({
@@ -25,13 +28,14 @@ export const getAdminDashboardStats = async (req, res) => {
         let todayHalfDay = 0;
 
         todayAttendanceRecords.forEach(r => {
+            if (!activeEmployeeIdSet.has(String(r.employeeId))) return;
             if (r.status === "present") todayPresent++;
             else if (r.status === "late") todayLate++;
             else if (r.status === "half_day") todayHalfDay++;
         });
 
         const markedCount = todayPresent + todayLate + todayHalfDay;
-        const todayAbsent = Math.max(0, totalEmployees - markedCount);
+        const todayAbsent = Math.max(0, activeEmployeesCount - markedCount);
 
         const pendingLeaves = await Leave.countDocuments({ status: "Pending" });
 
@@ -66,6 +70,7 @@ export const getAdminDashboardStats = async (req, res) => {
                 position: e.designation,
                 status: e.status || "Active",
                 joiningDate: new Date(e.createdAt).toLocaleDateString("en-US", {
+                    timeZone: "Asia/Kolkata",
                     month: "short",
                     day: "numeric",
                     year: "numeric"
@@ -86,8 +91,8 @@ export const getAdminDashboardStats = async (req, res) => {
             .limit(4)
             .lean();
 
-            const attendanceRate = totalEmployees > 0
-            ? Math.round((markedCount / totalEmployees) * 100)
+            const attendanceRate = activeEmployeesCount > 0
+            ? Math.round((markedCount / activeEmployeesCount) * 100)
             : 100;
 
         return res.status(200).json({

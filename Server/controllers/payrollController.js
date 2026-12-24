@@ -6,6 +6,7 @@ import LatePenalty from "../models/LatePenalty.js";
 import LatePolicy from "../models/LatePolicy.js";
 import ExcessLeaveDeduction from "../models/ExcessLeaveDeduction.js";
 import { syncMonthlyExcessLeaveDeductions } from "../utils/leaveCalculations.js";
+import { isValidObjectId, parseStrictInt } from "../utils/validation.js";
 
 /**
  * Authoritative, audited payroll calculation and synchronization helper.
@@ -304,6 +305,12 @@ export const generatePayroll = async (req, res) => {
 export const recalculatePayroll = async (req, res) => {
     try {
         const { id } = req.params;
+        if (!isValidObjectId(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid payroll ID"
+            });
+        }
 
         const payroll = await Payroll.findById(id);
         if (!payroll) {
@@ -348,8 +355,20 @@ export const getAllPayroll = async (req, res) => {
         const { month, year, department, paymentStatus, search } = req.query;
 
         let query = {};
-        if (month && month !== "All") query.month = parseInt(month, 10);
-        if (year && year !== "All") query.year = parseInt(year, 10);
+        if (month && month !== "All") {
+            const parsedMonth = parseStrictInt(month, { min: 1, max: 12 });
+            if (parsedMonth === null) {
+                return res.status(400).json({ success: false, message: "Month must be between 1 and 12" });
+            }
+            query.month = parsedMonth;
+        }
+        if (year && year !== "All") {
+            const parsedYear = parseStrictInt(year, { min: 2000, max: 2100 });
+            if (parsedYear === null) {
+                return res.status(400).json({ success: false, message: "Year must be a valid 4-digit year" });
+            }
+            query.year = parsedYear;
+        }
         if (paymentStatus && paymentStatus !== "All") query.paymentStatus = paymentStatus;
 
         let records = await Payroll.find(query)
@@ -403,6 +422,12 @@ export const getAllPayroll = async (req, res) => {
 export const getPayrollById = async (req, res) => {
     try {
         const { id } = req.params;
+        if (!isValidObjectId(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid payroll ID"
+            });
+        }
 
         const payroll = await Payroll.findById(id)
             .populate({
@@ -435,7 +460,14 @@ export const getPayrollById = async (req, res) => {
 export const markPaymentStatus = async (req, res) => {
     try {
         const { id } = req.params;
-        const { paymentStatus } = req.body;
+        const { paymentStatus } = req.body || {};
+
+        if (!isValidObjectId(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid payroll ID"
+            });
+        }
 
         if (!["Paid", "Pending", "Processing"].includes(paymentStatus)) {
             return res.status(400).json({
@@ -456,11 +488,11 @@ export const markPaymentStatus = async (req, res) => {
             });
         }
 
-        // Phase 15: Disallow accidental rollback from Paid to Pending
-        if (payroll.paymentStatus === "Paid" && paymentStatus === "Pending") {
+        // Phase 15: Disallow reverting a finalized Paid payroll back to Pending or Processing
+        if (payroll.paymentStatus === "Paid" && paymentStatus !== "Paid") {
             return res.status(400).json({
                 success: false,
-                message: "Cannot revert Paid payroll record back to Pending."
+                message: `Cannot revert Paid payroll record back to ${paymentStatus}.`
             });
         }
 
@@ -527,6 +559,12 @@ export const getMyPayroll = async (req, res) => {
 export const getPayslipDetails = async (req, res) => {
     try {
         const { id } = req.params;
+        if (!isValidObjectId(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid payslip ID"
+            });
+        }
 
         const payroll = await Payroll.findById(id)
             .populate({

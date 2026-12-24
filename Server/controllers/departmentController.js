@@ -1,12 +1,13 @@
 import Department from "../models/Department.js"
 import mongoose from "mongoose";
 import Employee from "../models/Employees.js"
+import { escapeRegex } from "../utils/validation.js";
 
 
 export const addDepartment = async (req, res) => {
     try {
 
-        const { dep_name, dep_description } = req.body;
+        const { dep_name, dep_description } = req.body || {};
 
         if (!dep_name || typeof dep_name !== "string" || !dep_name.trim()) {
             return res.status(400).json({
@@ -16,7 +17,7 @@ export const addDepartment = async (req, res) => {
         }
 
         const existingDepartment = await Department.findOne({
-            dep_name: dep_name.trim()
+            dep_name: { $regex: new RegExp(`^${escapeRegex(dep_name.trim())}$`, "i") }
         });
 
         if (existingDepartment) {
@@ -132,7 +133,7 @@ export const updateDepartment = async (req, res) => {
         }
 
         const existingDepartment = await Department.findOne({
-            dep_name: dep_name.trim(),
+            dep_name: { $regex: new RegExp(`^${escapeRegex(dep_name.trim())}$`, "i") },
             _id: { $ne: id }
         });
 
@@ -192,7 +193,7 @@ export const deleteDepartment = async (req, res) => {
             });
         }
 
-        const employeeExists = await Employee.findOne({
+        const employeeExists = await Employee.exists({
             department: id
         });
         if (employeeExists) {

@@ -1,6 +1,3 @@
-import multer from "multer";
-import path from "path";
-import fs from "fs";
 import bcrypt from "bcrypt";
 import mongoose from "mongoose";
 
@@ -15,40 +12,33 @@ import Announcement from "../models/Announcement.js";
 import Payroll from "../models/Payroll.js";
 import Notification from "../models/Notification.js";
 import LatePenalty from "../models/LatePenalty.js";
+import Department from "../models/Department.js";
+import ExcessLeaveDeduction from "../models/ExcessLeaveDeduction.js";
 import { getISTStartOfDay, getISTEndOfDay, getISTStartOfMonth, getISTStartOfYear, getISTMonthAndYear, formatHolidayItem } from "../utils/timeZone.js";
+import { isValidObjectId } from "../utils/validation.js";
 import { calculateEmployeeLeaveBalances } from "../utils/leaveCalculations.js";
 import { calculateEmployeeLateSummary } from "./AttendanceController.js";
+import {
+    CLOUDINARY_FOLDERS,
+    deleteFromCloudinary,
+    rollbackUploadedImage,
+    uploadImageFileToCloudinary
+} from "../middleware/upload.js";
 
-// Ensure uploads directory exists
-const uploadDir = "public/uploads";
-if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
-}
+/**
+ * Deletes an old Cloudinary image only if no other User document references the same publicId.
+ */
+const cleanupUnusedUserImage = async (publicId, excludeUserId = null) => {
+    if (!publicId) return;
+    const query = excludeUserId
+        ? { _id: { $ne: excludeUserId }, "image.publicId": publicId }
+        : { "image.publicId": publicId };
 
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        cb(null, uploadDir);
-    },
-    filename: (req, file, cb) => {
-        const ext = path.extname(file.originalname).toLowerCase();
-        cb(null, `${Date.now()}-${Math.round(Math.random() * 1e9)}${ext}`);
+    const isShared = await User.exists(query);
+    if (!isShared) {
+        await deleteFromCloudinary(publicId);
     }
-});
-
-const allowedMimes = ["image/jpeg", "image/png", "image/webp", "image/jpg"];
-const allowedExts = [".jpg", ".jpeg", ".png", ".webp"];
-
-export const upload = multer({
-    storage: storage,
-    limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
-    fileFilter: (req, file, cb) => {
-        const ext = path.extname(file.originalname).toLowerCase();
-        if (!allowedExts.includes(ext) || !allowedMimes.includes(file.mimetype.toLowerCase())) {
-            return cb(new Error("Only safe image files (JPG, JPEG, PNG, WEBP) are allowed"), false);
-        }
-        cb(null, true);
-    }
-});
+};
 
 // Helper to generate next unique atomic EMP-ID
 export const getNextEmployeeId = async (year = new Date().getFullYear()) => {
@@ -97,6 +87,7 @@ export const addEmployees = async (req, res) => {
     let savedUser = null;
     let newEmployee = null;
     let savedSalary = null;
+    let uploadedImage = null;
     let session = null;
     let useTransaction = false;
 
@@ -145,18 +136,55 @@ export const addEmployees = async (req, res) => {
         } = req.body;
 
         if (
-            !name?.trim() ||
-            !email?.trim() ||
+            typeof name !== "string" || !name.trim() ||
+            typeof email !== "string" || !email.trim() ||
             !department ||
-            !designation?.trim() ||
-            salary === undefined ||
-            !password?.trim()
+            typeof designation !== "string" || !designation.trim() ||
+            salary === undefined || salary === "" ||
+            typeof password !== "string" || !password.trim()
         ) {
             if (useTransaction && session) await session.abortTransaction();
             return res.status(400).json({
                 success: false,
                 message: "Name, email, password, department, designation, and salary are required"
             });
+        }
+
+        const numericSalary = Number(salary);
+        if (!Number.isFinite(numericSalary) || numericSalary < 0) {
+            if (useTransaction && session) await session.abortTransaction();
+            return res.status(400).json({
+                success: false,
+                message: "Salary must be a valid non-negative number"
+            });
+        }
+
+        if (!isValidObjectId(String(department))) {
+            if (useTransaction && session) await session.abortTransaction();
+            return res.status(400).json({
+                success: false,
+                message: "Invalid department ID"
+            });
+        }
+
+        const deptExists = await Department.exists({ _id: department });
+        if (!deptExists) {
+            if (useTransaction && session) await session.abortTransaction();
+            return res.status(404).json({
+                success: false,
+                message: "Selected department does not exist"
+            });
+        }
+
+        if (dob) {
+            const parsedDob = new Date(dob);
+            if (isNaN(parsedDob.getTime())) {
+                if (useTransaction && session) await session.abortTransaction();
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid date of birth"
+                });
+            }
         }
 
         const normalizedEmail = email.toLowerCase().trim();
@@ -170,11 +198,19 @@ export const addEmployees = async (req, res) => {
             });
         }
 
+        if (req.file) {
+            uploadedImage = await uploadImageFileToCloudinary(req.file, {
+                folder: CLOUDINARY_FOLDERS.EMPLOYEES
+            });
+        }
+
         const employeeId = await getNextEmployeeId();
         const hashedPassword = await bcrypt.hash(password, 10);
-        const numericSalary = Number(salary) || 0;
         const basic = Math.round(numericSalary * 0.6);
         const allowances = Math.round(numericSalary * 0.4);
+        const imagePayload = uploadedImage
+            ? { url: uploadedImage.url, publicId: uploadedImage.publicId }
+            : { url: "", publicId: "" };
 
         if (useTransaction && session) {
             const userDocs = await User.create([{
@@ -188,7 +224,8 @@ export const addEmployees = async (req, res) => {
                 state: state || "",
                 zip: zip || "",
                 country: country || "",
-                profileImage: req.file ? req.file.filename : ""
+                profileImage: uploadedImage ? uploadedImage.url : "",
+                image: imagePayload
             }], { session });
             savedUser = userDocs[0];
 
@@ -232,7 +269,8 @@ export const addEmployees = async (req, res) => {
                 state: state || "",
                 zip: zip || "",
                 country: country || "",
-                profileImage: req.file ? req.file.filename : ""
+                profileImage: uploadedImage ? uploadedImage.url : "",
+                image: imagePayload
             });
 
             newEmployee = await Employee.create({
@@ -273,8 +311,9 @@ export const addEmployees = async (req, res) => {
         if (savedSalary?._id) await Salary.findByIdAndDelete(savedSalary._id);
         if (newEmployee?._id) await Employee.findByIdAndDelete(newEmployee._id);
         if (savedUser?._id) await User.findByIdAndDelete(savedUser._id);
+        await rollbackUploadedImage(uploadedImage);
 
-        return res.status(500).json({
+        return res.status(error.status || 500).json({
             success: false,
             message: error.message
         });
@@ -291,11 +330,17 @@ export const getEmployees = async (req, res) => {
 
         let query = {};
         if (department && department !== "All") {
+            if (!isValidObjectId(String(department))) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid department ID"
+                });
+            }
             query.department = department;
         }
 
         let employees = await Employee.find(query)
-            .populate("userId", "name email role phone profileImage address city state zip country")
+            .populate("userId", "name email role phone profileImage image address city state zip country")
             .populate("department", "dep_name dep_description")
             .sort({ createdAt: -1 })
             .lean();
@@ -336,7 +381,7 @@ export const getEmployee = async (req, res) => {
         }
 
         const employee = await Employee.findById(id)
-            .populate("userId", "name email role phone address city state zip country profileImage")
+            .populate("userId", "name email role phone address city state zip country profileImage image")
             .populate("department", "dep_name dep_description")
             .lean();
 
@@ -369,6 +414,8 @@ export const getEmployee = async (req, res) => {
 };
 
 export const updateEmployee = async (req, res) => {
+    let uploadedImage = null;
+
     try {
         const { id } = req.params;
 
@@ -438,18 +485,98 @@ export const updateEmployee = async (req, res) => {
             }
         }
 
-        // Update User model fields
+        if (name !== undefined && (typeof name !== "string" || !name.trim())) {
+            return res.status(400).json({
+                success: false,
+                message: "Name must be a non-empty string"
+            });
+        }
+
+        if (email !== undefined && (typeof email !== "string" || !email.trim())) {
+            return res.status(400).json({
+                success: false,
+                message: "Email must be a non-empty string"
+            });
+        }
+
+        if (role !== undefined && !["admin", "employee"].includes(role)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid role. Must be 'admin' or 'employee'"
+            });
+        }
+
+        if (department !== undefined && department !== "") {
+            if (!isValidObjectId(String(department))) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid department ID"
+                });
+            }
+            const deptExists = await Department.exists({ _id: department });
+            if (!deptExists) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Selected department does not exist"
+                });
+            }
+        }
+
+        if (dob !== undefined && dob !== null && dob !== "") {
+            const parsedDob = new Date(dob);
+            if (isNaN(parsedDob.getTime())) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid date of birth"
+                });
+            }
+        }
+
+        let newSalaryNum;
+        if (salary !== undefined && salary !== "") {
+            newSalaryNum = Number(salary);
+            if (!Number.isFinite(newSalaryNum) || newSalaryNum < 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Salary must be a valid non-negative number"
+                });
+            }
+        }
+
+        if (status !== undefined && !["Active", "Inactive", "Terminated"].includes(status)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid employee status"
+            });
+        }
+
+        const existingUserRecord = await User.findById(userId).select("image").lean();
+        const previousPublicId = existingUserRecord?.image?.publicId || "";
+
+        if (req.file) {
+            uploadedImage = await uploadImageFileToCloudinary(req.file, {
+                folder: CLOUDINARY_FOLDERS.EMPLOYEES
+            });
+        }
+
+        // Update User model fields (after all input validation passes)
         const userUpdateData = {};
         if (name) userUpdateData.name = name.trim();
         if (email) userUpdateData.email = email.toLowerCase().trim();
         if (role) userUpdateData.role = role;
-        if (phone !== undefined) userUpdateData.phone = phone;
-        if (address !== undefined) userUpdateData.address = address;
-        if (city !== undefined) userUpdateData.city = city;
-        if (state !== undefined) userUpdateData.state = state;
-        if (zip !== undefined) userUpdateData.zip = zip;
-        if (country !== undefined) userUpdateData.country = country;
-        if (req.file) userUpdateData.profileImage = req.file.filename;
+        if (phone !== undefined && typeof phone === "string") userUpdateData.phone = phone;
+        if (address !== undefined && typeof address === "string") userUpdateData.address = address;
+        if (city !== undefined && typeof city === "string") userUpdateData.city = city;
+        if (state !== undefined && typeof state === "string") userUpdateData.state = state;
+        if (zip !== undefined && typeof zip === "string") userUpdateData.zip = zip;
+        if (country !== undefined && typeof country === "string") userUpdateData.country = country;
+        if (uploadedImage) {
+            userUpdateData.profileImage = uploadedImage.url;
+            userUpdateData.image = {
+                url: uploadedImage.url,
+                publicId: uploadedImage.publicId
+            };
+        }
 
         await User.findByIdAndUpdate(userId, userUpdateData, { runValidators: true });
 
@@ -459,12 +586,11 @@ export const updateEmployee = async (req, res) => {
         if (dob) employeeUpdateData.dob = new Date(dob);
         if (gender) employeeUpdateData.gender = gender;
         if (maritalStatus) employeeUpdateData.maritalStatus = maritalStatus;
-        if (designation) employeeUpdateData.designation = designation;
+        if (designation && typeof designation === "string") employeeUpdateData.designation = designation.trim();
         if (department) employeeUpdateData.department = department;
         if (status && ["Active", "Inactive", "Terminated"].includes(status)) employeeUpdateData.status = status;
 
-        const newSalaryNum = salary !== undefined ? Number(salary) : undefined;
-        if (newSalaryNum !== undefined && !isNaN(newSalaryNum)) {
+        if (newSalaryNum !== undefined) {
             employeeUpdateData.salary = newSalaryNum;
 
             // If salary changed, update or create active Salary record
@@ -488,8 +614,12 @@ export const updateEmployee = async (req, res) => {
         }
 
         const updatedEmployee = await Employee.findByIdAndUpdate(id, employeeUpdateData, { new: true, runValidators: true })
-            .populate("userId", "name email role phone profileImage address city state zip country")
+            .populate("userId", "name email role phone profileImage image address city state zip country")
             .populate("department", "dep_name dep_description");
+
+        if (uploadedImage && previousPublicId && previousPublicId !== uploadedImage.publicId) {
+            await cleanupUnusedUserImage(previousPublicId, userId);
+        }
 
         return res.status(200).json({
             success: true,
@@ -497,7 +627,8 @@ export const updateEmployee = async (req, res) => {
             employee: updatedEmployee
         });
     } catch (error) {
-        return res.status(500).json({
+        await rollbackUploadedImage(uploadedImage);
+        return res.status(error.status || 500).json({
             success: false,
             message: error.message
         });
@@ -540,6 +671,9 @@ export const deleteEmployee = async (req, res) => {
             });
         }
 
+        const userRecord = await User.findById(employee.userId).select("image").lean();
+        const publicIdToDelete = userRecord?.image?.publicId || "";
+
         // Clean up all related records if no financial payroll history exists
         await Promise.all([
             User.findByIdAndDelete(employee.userId),
@@ -548,8 +682,13 @@ export const deleteEmployee = async (req, res) => {
             Attendance.deleteMany({ employeeId: id }),
             Leave.deleteMany({ employeeId: id }),
             LatePenalty.deleteMany({ employeeId: id }),
+            ExcessLeaveDeduction.deleteMany({ employeeId: id }),
             Notification.deleteMany({ recipient: employee.userId })
         ]);
+
+        if (publicIdToDelete) {
+            await cleanupUnusedUserImage(publicIdToDelete, employee.userId);
+        }
 
         return res.status(200).json({
             success: true,
@@ -594,22 +733,48 @@ export const getMyProfile = async (req, res) => {
 };
 
 export const updateMyProfile = async (req, res) => {
+    let uploadedImage = null;
+
     try {
         const user = req.user;
-        const { name, phone, address, city, state, zip, country } = req.body;
+        const previousPublicId = user?.image?.publicId || "";
+        const { name, phone, address, city, state, zip, country } = req.body || {};
+
+        if (name !== undefined && (typeof name !== "string" || !name.trim())) {
+            return res.status(400).json({
+                success: false,
+                message: "Name must be a non-empty string"
+            });
+        }
+
+        if (req.file) {
+            uploadedImage = await uploadImageFileToCloudinary(req.file, {
+                folder: CLOUDINARY_FOLDERS.PROFILES
+            });
+        }
 
         const updateData = {};
-        if (name?.trim()) updateData.name = name.trim();
-        if (phone !== undefined) updateData.phone = phone;
-        if (address !== undefined) updateData.address = address;
-        if (city !== undefined) updateData.city = city;
-        if (state !== undefined) updateData.state = state;
-        if (zip !== undefined) updateData.zip = zip;
-        if (country !== undefined) updateData.country = country;
-        if (req.file) updateData.profileImage = req.file.filename;
+        if (typeof name === "string" && name.trim()) updateData.name = name.trim();
+        if (typeof phone === "string") updateData.phone = phone;
+        if (typeof address === "string") updateData.address = address;
+        if (typeof city === "string") updateData.city = city;
+        if (typeof state === "string") updateData.state = state;
+        if (typeof zip === "string") updateData.zip = zip;
+        if (typeof country === "string") updateData.country = country;
+        if (uploadedImage) {
+            updateData.profileImage = uploadedImage.url;
+            updateData.image = {
+                url: uploadedImage.url,
+                publicId: uploadedImage.publicId
+            };
+        }
 
         // Employees cannot modify their own role or salary
         const updatedUser = await User.findByIdAndUpdate(user._id, updateData, { new: true }).select("-password");
+
+        if (uploadedImage && previousPublicId && previousPublicId !== uploadedImage.publicId) {
+            await cleanupUnusedUserImage(previousPublicId, user._id);
+        }
 
         const employee = await Employee.findOne({ userId: user._id })
             .populate("userId", "-password -__v")
@@ -623,7 +788,8 @@ export const updateMyProfile = async (req, res) => {
             user: updatedUser
         });
     } catch (error) {
-        return res.status(500).json({
+        await rollbackUploadedImage(uploadedImage);
+        return res.status(error.status || 500).json({
             success: false,
             message: error.message
         });

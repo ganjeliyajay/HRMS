@@ -3,12 +3,16 @@ import Employee from "../models/Employees.js";
 import Notification from "../models/Notification.js";
 import LeavePolicy from "../models/LeavePolicy.js";
 import ExcessLeaveDeduction from "../models/ExcessLeaveDeduction.js";
-import { getISTStartOfYear, getISTMonthAndYear } from "../utils/timeZone.js";
+import { getISTMonthAndYear, normalizeToISTMidnight } from "../utils/timeZone.js";
+import { isValidObjectId } from "../utils/validation.js";
 import {
     calculateEmployeeLeaveBalances,
     calculateMonthlyExcessLeave,
     syncMonthlyExcessLeaveDeductions
 } from "../utils/leaveCalculations.js";
+
+const formatISTDate = (dateVal) =>
+    new Date(dateVal).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
 
 export const applyLeave = async (req, res) => {
     try {
@@ -22,19 +26,32 @@ export const applyLeave = async (req, res) => {
             });
         }
 
-        const { leaveType, startDate, endDate, reason } = req.body;
+        if (employee.status !== "Active") {
+            return res.status(403).json({
+                success: false,
+                message: "Only active employees can apply for leave."
+            });
+        }
 
-        if (!leaveType || !startDate || !endDate || !reason?.trim()) {
+        const { leaveType, startDate, endDate, reason } = req.body || {};
+
+        if (
+            typeof leaveType !== "string" ||
+            !startDate ||
+            !endDate ||
+            typeof reason !== "string" ||
+            !reason.trim()
+        ) {
             return res.status(400).json({
                 success: false,
                 message: "Leave type, start date, end date, and reason are required"
             });
         }
 
-        const start = new Date(startDate);
-        const end = new Date(endDate);
+        const start = normalizeToISTMidnight(startDate);
+        const end = normalizeToISTMidnight(endDate);
 
-        if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+        if (!start || !end) {
             return res.status(400).json({
                 success: false,
                 message: "Invalid start or end date"
@@ -75,15 +92,18 @@ export const applyLeave = async (req, res) => {
             });
         }
 
-        // Leave quota validation using authoritative balance calculation in IST
-        const leaveYear = start.getFullYear();
+        // Leave quota validation using authoritative balance calculation in IST (including pending paid requests)
+        const { year: leaveYear } = getISTMonthAndYear(start);
         const balanceData = await calculateEmployeeLeaveBalances(employee._id, null, leaveYear);
-        const remaining = balanceData.annual.remaining;
+        const effectiveAvailable = Math.max(
+            0,
+            balanceData.annual.remaining - (balanceData.annual.pendingDays || 0)
+        );
 
-        if (leaveType !== "Unpaid Leave" && totalDays > remaining) {
+        if (leaveType !== "Unpaid Leave" && totalDays > effectiveAvailable) {
             return res.status(400).json({
                 success: false,
-                message: `Insufficient leave balance. You requested ${totalDays} day(s) but only have ${remaining} day(s) remaining.`
+                message: `Insufficient leave balance. You requested ${totalDays} day(s) but only have ${effectiveAvailable} available day(s) (${balanceData.annual.remaining} remaining, ${balanceData.annual.pendingDays || 0} pending).`
             });
         }
 
@@ -210,6 +230,12 @@ export const getAllLeaves = async (req, res) => {
 export const getLeaveById = async (req, res) => {
     try {
         const { id } = req.params;
+        if (!isValidObjectId(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid leave ID"
+            });
+        }
         const leave = await Leave.findById(id)
             .populate({
                 path: "employeeId",
@@ -242,7 +268,14 @@ export const getLeaveById = async (req, res) => {
 export const approveLeave = async (req, res) => {
     try {
         const { id } = req.params;
-        const { adminComment } = req.body;
+        const { adminComment } = req.body || {};
+
+        if (!isValidObjectId(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid leave ID"
+            });
+        }
 
         const leave = await Leave.findById(id).populate({
             path: "employeeId",
@@ -264,16 +297,28 @@ export const approveLeave = async (req, res) => {
             });
         }
 
+        const empId = leave.employeeId?._id || leave.employeeId;
+        const { month: startMonth, year: startYear } = getISTMonthAndYear(leave.startDate);
+
+        // Re-validate remaining annual leave balance at approval time
+        if (leave.leaveType !== "Unpaid Leave") {
+            const balanceData = await calculateEmployeeLeaveBalances(empId, null, startYear);
+            if (leave.totalDays > balanceData.annual.remaining) {
+                return res.status(400).json({
+                    success: false,
+                    message: `Cannot approve leave: employee has ${balanceData.annual.remaining} remaining day(s), which is less than the requested ${leave.totalDays} day(s).`
+                });
+            }
+        }
+
         leave.status = "Approved";
-        if (adminComment !== undefined) leave.adminComment = adminComment.trim();
+        if (typeof adminComment === "string") leave.adminComment = adminComment.trim();
         leave.reviewedBy = req.user._id;
         leave.reviewedAt = new Date();
 
         await leave.save();
 
         // Synchronize excess leave deductions for the leave period
-        const empId = leave.employeeId?._id || leave.employeeId;
-        const { month: startMonth, year: startYear } = getISTMonthAndYear(leave.startDate);
         const { month: endMonth, year: endYear } = getISTMonthAndYear(leave.endDate);
 
         await syncMonthlyExcessLeaveDeductions(empId, startMonth, startYear);
@@ -286,7 +331,7 @@ export const approveLeave = async (req, res) => {
             await Notification.create({
                 recipient: leave.employeeId.userId._id,
                 title: "Leave Approved",
-                message: `Your leave application from ${new Date(leave.startDate).toLocaleDateString()} has been approved.`,
+                message: `Your leave application from ${formatISTDate(leave.startDate)} has been approved.`,
                 type: "leave",
                 link: "/employee-dashboard/leaves"
             });
@@ -308,7 +353,14 @@ export const approveLeave = async (req, res) => {
 export const rejectLeave = async (req, res) => {
     try {
         const { id } = req.params;
-        const { adminComment } = req.body;
+        const { adminComment } = req.body || {};
+
+        if (!isValidObjectId(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid leave ID"
+            });
+        }
 
         const leave = await Leave.findById(id).populate({
             path: "employeeId",
@@ -331,7 +383,7 @@ export const rejectLeave = async (req, res) => {
         }
 
         leave.status = "Rejected";
-        if (adminComment !== undefined) leave.adminComment = adminComment.trim();
+        if (typeof adminComment === "string") leave.adminComment = adminComment.trim();
         leave.reviewedBy = req.user._id;
         leave.reviewedAt = new Date();
 
@@ -352,7 +404,7 @@ export const rejectLeave = async (req, res) => {
             await Notification.create({
                 recipient: leave.employeeId.userId._id,
                 title: "Leave Rejected",
-                message: `Your leave application from ${new Date(leave.startDate).toLocaleDateString()} was rejected.${adminComment ? " Reason: " + adminComment : ""}`,
+                message: `Your leave application from ${formatISTDate(leave.startDate)} was rejected.${typeof adminComment === "string" && adminComment.trim() ? " Reason: " + adminComment.trim() : ""}`,
                 type: "leave",
                 link: "/employee-dashboard/leaves"
             });
@@ -374,6 +426,12 @@ export const rejectLeave = async (req, res) => {
 export const cancelLeave = async (req, res) => {
     try {
         const { id } = req.params;
+        if (!isValidObjectId(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid leave ID"
+            });
+        }
         const user = req.user;
         const employee = await Employee.findOne({ userId: user._id });
 

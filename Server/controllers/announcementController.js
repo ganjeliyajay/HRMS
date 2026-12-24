@@ -31,12 +31,26 @@ export const getAnnouncements = async (req, res) => {
 
 export const createAnnouncement = async (req, res) => {
     try {
-        const { title, content, category = "General", targetAudience = "all" } = req.body;
+        const { title, content, category = "General", targetAudience = "all" } = req.body || {};
 
-        if (!title?.trim() || !content?.trim()) {
+        if (typeof title !== "string" || typeof content !== "string" || !title.trim() || !content.trim()) {
             return res.status(400).json({
                 success: false,
                 message: "Title and content are required"
+            });
+        }
+
+        if (typeof category !== "string") {
+            return res.status(400).json({
+                success: false,
+                message: "Category must be a string"
+            });
+        }
+
+        if (typeof targetAudience !== "string") {
+            return res.status(400).json({
+                success: false,
+                message: "targetAudience must be a string"
             });
         }
 
@@ -52,7 +66,7 @@ export const createAnnouncement = async (req, res) => {
         const announcement = await Announcement.create({
             title: title.trim(),
             content: content.trim(),
-            category: category.trim(),
+            category: category.trim() || "General",
             targetAudience: normalizedAudience,
             createdBy: req.user._id
         });
@@ -101,7 +115,7 @@ export const updateAnnouncement = async (req, res) => {
         }
 
         if (title !== undefined) {
-            if (!title.trim()) {
+            if (typeof title !== "string" || !title.trim()) {
                 return res.status(400).json({
                     success: false,
                     message: "Title cannot be empty"
@@ -111,7 +125,7 @@ export const updateAnnouncement = async (req, res) => {
         }
 
         if (content !== undefined) {
-            if (!content.trim()) {
+            if (typeof content !== "string" || !content.trim()) {
                 return res.status(400).json({
                     success: false,
                     message: "Content cannot be empty"
@@ -121,10 +135,22 @@ export const updateAnnouncement = async (req, res) => {
         }
 
         if (category !== undefined) {
+            if (typeof category !== "string") {
+                return res.status(400).json({
+                    success: false,
+                    message: "Category must be a string"
+                });
+            }
             announcement.category = category.trim() || "General";
         }
 
         if (targetAudience !== undefined) {
+            if (typeof targetAudience !== "string") {
+                return res.status(400).json({
+                    success: false,
+                    message: "targetAudience must be a string"
+                });
+            }
             const validAudiences = ["all", "employees", "admin"];
             const normalizedAudience = targetAudience.toLowerCase().trim();
             if (!validAudiences.includes(normalizedAudience)) {

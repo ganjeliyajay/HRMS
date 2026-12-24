@@ -22,12 +22,19 @@ export const getHolidays = async (req, res) => {
 
 export const createHoliday = async (req, res) => {
     try {
-        const { name, date, description = "", isOptional = false } = req.body;
+        const { name, date, description = "", isOptional = false } = req.body || {};
 
-        if (!name?.trim() || !date) {
+        if (typeof name !== "string" || !name.trim() || !date) {
             return res.status(400).json({
                 success: false,
                 message: "Holiday name and date are required"
+            });
+        }
+
+        if (typeof description !== "string") {
+            return res.status(400).json({
+                success: false,
+                message: "Holiday description must be a string"
             });
         }
 
@@ -101,7 +108,7 @@ export const updateHoliday = async (req, res) => {
         }
 
         if (name !== undefined) {
-            if (!name.trim()) {
+            if (typeof name !== "string" || !name.trim()) {
                 return res.status(400).json({
                     success: false,
                     message: "Holiday name cannot be empty"
@@ -148,6 +155,12 @@ export const updateHoliday = async (req, res) => {
         }
 
         if (description !== undefined) {
+            if (typeof description !== "string") {
+                return res.status(400).json({
+                    success: false,
+                    message: "Holiday description must be a string"
+                });
+            }
             holiday.description = description.trim();
         }
 

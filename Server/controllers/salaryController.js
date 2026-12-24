@@ -134,7 +134,13 @@ export const getEmployeeSalary = async (req, res) => {
 export const updateEmployeeSalary = async (req, res) => {
     try {
         const { id } = req.params;
-        const { basicSalary, allowances = 0, deductions = 0, bonus = 0, overtime = 0 } = req.body;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid employee ID"
+            });
+        }
+        const { basicSalary, allowances = 0, deductions = 0, bonus = 0, overtime = 0 } = req.body || {};
 
         const basic = Number(basicSalary);
         
@@ -183,28 +189,36 @@ export const updateEmployeeSalary = async (req, res) => {
         const grossSalary = basic + allow + bon + ot;
         const netSalary = Math.max(0, grossSalary - ded);
 
-        // Archive previous active salary
+        // Archive previous active salary and create new active salary safely with rollback on failure
+        const previousActive = await Salary.findOne({ employeeId: id, status: "active" }).select("_id").lean();
         await Salary.updateMany(
             { employeeId: id, status: "active" },
             { status: "archived", effectiveTo: new Date() }
         );
 
-        // Create new active salary
-        const newSalary = await Salary.create({
-            employeeId: id,
-            basicSalary: basic,
-            allowances: allow,
-            deductions: ded,
-            bonus: bon,
-            overtime: ot,
-            grossSalary,
-            netSalary,
-            effectiveFrom: new Date(),
-            status: "active"
-        });
+        let newSalary;
+        try {
+            newSalary = await Salary.create({
+                employeeId: id,
+                basicSalary: basic,
+                allowances: allow,
+                deductions: ded,
+                bonus: bon,
+                overtime: ot,
+                grossSalary,
+                netSalary,
+                effectiveFrom: new Date(),
+                status: "active"
+            });
+        } catch (createErr) {
+            if (previousActive?._id) {
+                await Salary.findByIdAndUpdate(previousActive._id, { status: "active", effectiveTo: null });
+            }
+            throw createErr;
+        }
 
-        // Update employee document salary
-        employee.salary = netSalary;
+        // Update employee document salary (keep grossSalary consistent with addEmployees)
+        employee.salary = grossSalary;
         await employee.save();
 
         return res.status(200).json({

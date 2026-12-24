@@ -12,7 +12,11 @@ const userSchema = new mongoose.Schema(
         state: { type: String },
         zip: { type: String },
         country: { type: String },
-        profileImage: { type: String, default: "" }
+        profileImage: { type: String, default: "" },
+        image: {
+            url: { type: String, default: "" },
+            publicId: { type: String, default: "" }
+        }
     },
     {
         timestamps: true

@@ -1,40 +1,84 @@
 import User from "../models/Users.js";
 import bcrypt from "bcrypt";
 
+const DISALLOWED_DEFAULT_EMAILS = new Set([
+  "admin@gmail.com",
+  "admin@example.com"
+]);
+
+const DISALLOWED_DEFAULT_PASSWORDS = new Set([
+  "123456",
+  "admin@123",
+  "admin123",
+  "password",
+  "yoursecureadminpassword123!"
+]);
+
+const isDisallowedDefaultCredential = (email, password) => {
+  if (DISALLOWED_DEFAULT_EMAILS.has(email)) {
+    return true;
+  }
+  const normalizedPassword = password.trim().toLowerCase();
+  return DISALLOWED_DEFAULT_PASSWORDS.has(password) || DISALLOWED_DEFAULT_PASSWORDS.has(normalizedPassword);
+};
+
 const createAdmin = async () => {
   try {
     const isProduction = process.env.NODE_ENV === "production";
+    const rawEmail = process.env.ADMIN_EMAIL;
+    const rawPassword = process.env.ADMIN_PASSWORD;
 
-    // In production, require explicit non-default environment credentials
-    if (isProduction) {
-      if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) {
-        console.warn("⚠️ Production warning: ADMIN_EMAIL or ADMIN_PASSWORD not configured. Automatic admin seeding skipped.");
-        return;
-      }
-      if (process.env.ADMIN_EMAIL.toLowerCase().trim() === "admin@gmail.com" || process.env.ADMIN_PASSWORD === "admin@123") {
-        console.error("❌ CRITICAL SECURITY ERROR: Default fallback credentials (admin@gmail.com / admin@123) are forbidden in production.");
-        return;
-      }
+    const missingVars = [];
+    if (typeof rawEmail !== "string" || !rawEmail.trim()) {
+      missingVars.push("ADMIN_EMAIL");
+    }
+    if (typeof rawPassword !== "string" || !rawPassword.trim()) {
+      missingVars.push("ADMIN_PASSWORD");
     }
 
-    const adminEmail = (process.env.ADMIN_EMAIL || "admin@gmail.com").toLowerCase().trim();
-    const adminPassword = process.env.ADMIN_PASSWORD || "123456";
-    const adminName = process.env.ADMIN_NAME || "System Admin";
+    if (missingVars.length > 0) {
+      console.warn(
+        `[AdminSeed] Warning: Missing required environment variable(s): ${missingVars.join(", ")}. Automatic admin seeding skipped.`
+      );
+      return;
+    }
+
+    const adminEmail = rawEmail.trim().toLowerCase();
+    const adminPassword = rawPassword;
+
+    if (isDisallowedDefaultCredential(adminEmail, adminPassword)) {
+      console.error(
+        "[AdminSeed] Security error: Known default/insecure admin credentials are forbidden in all environments. Automatic admin seeding skipped."
+      );
+      return;
+    }
+
+    const adminName =
+      typeof process.env.ADMIN_NAME === "string" && process.env.ADMIN_NAME.trim()
+        ? process.env.ADMIN_NAME.trim()
+        : "System Admin";
 
     const admin = await User.findOne({ email: adminEmail });
 
     if (admin) {
+      if (admin.role !== "admin") {
+        console.error(
+          `[AdminSeed] Security error: Account for "${adminEmail}" exists with non-admin role "${admin.role}". Role and password were not modified; admin seeding skipped.`
+        );
+        return;
+      }
+
       if (!isProduction) {
         const isMatch = await bcrypt.compare(adminPassword, admin.password);
         if (!isMatch) {
           admin.password = await bcrypt.hash(adminPassword, 10);
           await admin.save();
-          console.log(` System admin password synchronized for demo.`);
+          console.log(`[AdminSeed] System admin password synchronized for development (${adminEmail}).`);
         } else {
-          console.log(" System admin account verified.");
+          console.log(`[AdminSeed] System admin account verified (${adminEmail}).`);
         }
       } else {
-        console.log(" System admin account verified.");
+        console.log(`[AdminSeed] System admin account verified (${adminEmail}).`);
       }
       return;
     }
@@ -49,9 +93,9 @@ const createAdmin = async () => {
     });
 
     if (isProduction) {
-      console.log(` Production Admin account initialized for: ${adminEmail}`);
+      console.log(`[AdminSeed] Production admin account initialized for: ${adminEmail}`);
     } else {
-      console.log(`[DEV SEED] Admin account initialized for development: ${adminEmail}`);
+      console.log(`[AdminSeed] Development admin account initialized for: ${adminEmail}`);
     }
   } catch (error) {
     console.error("Failed to seed admin:", error.message);

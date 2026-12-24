@@ -11,15 +11,29 @@ export const getMyNotifications = async (req, res) => {
             ? ["all", "admin"]
             : ["all", "employees"];
 
-        const notifications = await Notification.find({
+        const baseQuery = {
             $or: [
                 { recipient: userId },
                 { recipient: null, targetAudience: { $in: audienceFilter } }
             ]
-        })
-            .sort({ createdAt: -1 })
-            .limit(50)
-            .lean();
+        };
+
+        const [notifications, unreadCount] = await Promise.all([
+            Notification.find(baseQuery)
+                .sort({ createdAt: -1 })
+                .limit(50)
+                .lean(),
+            Notification.countDocuments({
+                $or: [
+                    { recipient: userId, isRead: false },
+                    {
+                        recipient: null,
+                        targetAudience: { $in: audienceFilter },
+                        readBy: { $ne: userId }
+                    }
+                ]
+            })
+        ]);
 
         // Calculate unread status per-user
         const formattedNotifications = notifications.map(n => {
@@ -34,8 +48,6 @@ export const getMyNotifications = async (req, res) => {
                 isRead: isUserRead
             };
         });
-
-        const unreadCount = formattedNotifications.filter(n => !n.isRead).length;
 
         return res.status(200).json({
             success: true,

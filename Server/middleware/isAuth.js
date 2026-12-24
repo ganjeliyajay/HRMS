@@ -1,11 +1,12 @@
 import jwt from "jsonwebtoken";
 import User from "../models/Users.js";
+import Employee from "../models/Employees.js";
 
 export const isAuth = async (req, res, next) => {
     try {
         const authHeader = req.headers.authorization;
         const bearerToken = authHeader && authHeader.startsWith("Bearer ") ? authHeader.split(" ")[1] : null;
-        const token = req.cookies?.token || bearerToken;
+        const token = bearerToken || req.cookies?.token;
 
         if (!token) {
             return res.status(401).json({
@@ -27,6 +28,16 @@ export const isAuth = async (req, res, next) => {
                 success: false,
                 message: "User not found"
             });
+        }
+
+        if (user.role === "employee") {
+            const empRecord = await Employee.findOne({ userId: user._id }).select("status").lean();
+            if (empRecord && empRecord.status !== "Active") {
+                return res.status(403).json({
+                    success: false,
+                    message: "Account is inactive or terminated. Please contact HR."
+                });
+            }
         }
 
         req.user = user;
